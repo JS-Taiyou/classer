@@ -44,7 +44,7 @@ export function GruposTab({ sedeId }: GruposTabProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <SelectorDeCiclo ciclos={ciclos} valor={cicloId} alCambiar={setCicloElegido} className="w-64 max-w-full" />
 
       {error ? <AvisoError error={error} alReintentar={() => void recargar()} /> : null}

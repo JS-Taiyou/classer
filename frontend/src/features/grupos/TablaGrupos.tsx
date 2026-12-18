@@ -27,7 +27,9 @@ interface TablaGruposProps {
 // verlos en el calendario, editarlos o borrarlos.
 export function TablaGrupos({ grupos, mostrarSede = false, mostrarCiclo = false, alEditar, alEliminar }: TablaGruposProps) {
   return (
-    <div className="overflow-hidden rounded-lg border">
+    // Con nueve columnas no cabe en una ventana común: la tabla se desplaza a
+    // un lado por dentro, sin ensanchar la página.
+    <div className="min-w-0 overflow-x-auto rounded-lg border">
       <Table>
         <TableHeader>
           <TableRow>

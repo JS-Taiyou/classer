@@ -38,7 +38,12 @@ completa está en [`docs/SPEC.md`](docs/SPEC.md), con el plan por hitos.
 - **Ajustes globales:** duración de ciclo por defecto, máximo de horas por
   profesor por semana y margen entre sedes.
 
-Todavía no está construido: la búsqueda avanzada.
+- **Búsqueda avanzada:** por profesores, sedes, materias, grupos o aulas,
+  combinando sede, materia, profesor, ciclo, día, aula, modalidad, hora de
+  inicio y horas por semana. Los grupos encontrados se ven en el calendario.
+
+Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap de
+[`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stack
 

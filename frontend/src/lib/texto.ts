@@ -37,6 +37,17 @@ export function horaDeInput(minutos: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 }
 
+// minutosDeHora interpreta una hora "HH:MM" (la de un campo de hora) como
+// minutos desde medianoche. Devuelve null si está vacía o no es una hora.
+export function minutosDeHora(hora: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hora.trim())
+  if (!m) return null
+  const horas = Number(m[1])
+  const minutos = Number(m[2])
+  if (horas > 23 || minutos > 59) return null
+  return horas * 60 + minutos
+}
+
 // fechaDeHoy es la fecha local de hoy como AAAA-MM-DD, el formato que usan los
 // campos de fecha y el backend.
 export function fechaDeHoy(): string {

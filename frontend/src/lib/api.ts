@@ -4,6 +4,7 @@
 import {
   AppService,
   AulasService,
+  BusquedaService,
   CalendariosService,
   ConfiguracionService,
   CiclosService,
@@ -14,12 +15,14 @@ import {
 } from "../../bindings/github.com/JS-Taiyou/classer"
 import type { CicloConEstado } from "../../bindings/github.com/JS-Taiyou/classer"
 import { DuracionCiclo, EstadoCiclo, ModalidadBloque } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+import { TipoDeResultado } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 import type { Revision } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 import type { Colision } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 
 export {
   AppService,
   AulasService,
+  BusquedaService,
   CalendariosService,
   ConfiguracionService,
   CiclosService,
@@ -30,6 +33,7 @@ export {
   DuracionCiclo,
   EstadoCiclo,
   ModalidadBloque,
+  TipoDeResultado,
 }
 export type {
   BloqueEntrada,
@@ -66,19 +70,26 @@ export type {
 } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
 export type {
   AdvertenciaTraslado,
+  AulaEncontrada,
   BloqueExistente,
   CargaSemanal,
   ClaseDelCalendario,
   ClaseEnColision,
   Colision,
   Conflicto,
+  CriteriosDeBusqueda,
   ExcesoHoras,
+  GrupoEncontrado,
   HorasDeProfesor,
   HorasPorMateria,
+  MateriaEncontrada,
+  ProfesorEncontrado,
   ResumenDeGrupo,
   ResumenHoras,
+  ResultadoDeBusqueda,
   Revision,
   SedeDelCalendario,
+  SedeEncontrada,
   Semana,
 } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 

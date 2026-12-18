@@ -25,6 +25,18 @@ export interface AdvertenciaTraslado {
 }
 
 /**
+ * AulaEncontrada es un aula de los resultados: en qué sede está, cuántos
+ * grupos que pasaron los filtros la usan y cuánto se ocupa en su semana con
+ * más clases (descanso incluido: también ocupa el aula).
+ */
+export interface AulaEncontrada {
+    "aula": domain$0.Aula;
+    "sedeNombre": string;
+    "grupos": number;
+    "minutos": number;
+}
+
+/**
  * BloqueExistente es un bloque ya guardado, acompañado de los datos de su
  * grupo para poder explicar un conflicto en la interfaz.
  */
@@ -160,6 +172,59 @@ export interface Conflicto {
 }
 
 /**
+ * CriteriosDeBusqueda son los filtros de la búsqueda avanzada. Los campos
+ * vacíos no filtran, y los que vienen se combinan con Y.
+ */
+export interface CriteriosDeBusqueda {
+    /**
+     * CicloID es un ciclo concreto; si se deja vacío decide Vigentes.
+     */
+    "cicloId": string;
+
+    /**
+     * Vigentes limita a los ciclos que todavía no terminan.
+     */
+    "vigentes": boolean;
+    "sedeId": string;
+
+    /**
+     * MateriaID y ProfesorID dejan solo los grupos de esa materia o de ese profesor.
+     */
+    "materiaId": string;
+    "profesorId": string;
+
+    /**
+     * Dia es el día de la semana (1 = lunes) de alguna clase; con 0 no filtra.
+     */
+    "dia": number;
+
+    /**
+     * AulaID exige alguna clase en esa aula.
+     */
+    "aulaId": string;
+
+    /**
+     * Modalidad exige alguna clase con esa modalidad; vacía, cualquiera.
+     */
+    "modalidad": domain$0.ModalidadBloque;
+
+    /**
+     * InicioDesdeMin e InicioHastaMin acotan la hora de inicio de la clase, en
+     * minutos desde medianoche. Nil deja ese lado libre.
+     */
+    "inicioDesdeMin": number | null;
+    "inicioHastaMin": number | null;
+
+    /**
+     * HorasDesdeMin y HorasHastaMin acotan las horas por semana del resultado,
+     * que son las de la semana con más clases entre los grupos que pasan los
+     * filtros (ver semanaMasCargada). Nil deja ese lado libre.
+     */
+    "horasDesdeMin": number | null;
+    "horasHastaMin": number | null;
+}
+
+/**
  * ExcesoHoras describe el caso en que un horario deja a un profesor por encima
  * de su máximo de horas de clase por semana.
  */
@@ -174,6 +239,28 @@ export interface ExcesoHoras {
      * MaximoMin es el tope configurado, en minutos.
      */
     "maximoMin": number;
+}
+
+/**
+ * GrupoEncontrado es un grupo de los resultados: el resumen con el que se
+ * lista, lo que hace falta para enlazarlo y las aulas que usa.
+ */
+export interface GrupoEncontrado {
+    "resumen": ResumenDeGrupo;
+    "sedeId": string;
+    "materiaId": string;
+    "profesorId": string;
+
+    /**
+     * CicloFechaInicio y CicloFechaFin son las fechas del ciclo, AAAA-MM-DD.
+     */
+    "cicloFechaInicio": domain$0.Date;
+    "cicloFechaFin": domain$0.Date;
+
+    /**
+     * Aulas son los nombres de las aulas que usa.
+     */
+    "aulas": string[] | null;
 }
 
 /**
@@ -194,6 +281,38 @@ export interface HorasDeProfesor {
 export interface HorasPorMateria {
     "materia": domain$0.Materia;
     "minutos": number;
+}
+
+/**
+ * MateriaEncontrada es una materia de los resultados, como las sedes.
+ */
+export interface MateriaEncontrada {
+    "materia": domain$0.Materia;
+    "grupos": number;
+    "minutos": number;
+}
+
+/**
+ * ProfesorEncontrado es un profesor de los resultados: cuántos grupos que
+ * pasaron los filtros tiene, sus horas de clase de la semana con más clases y
+ * en qué sedes.
+ */
+export interface ProfesorEncontrado {
+    "profesor": domain$0.Profesor;
+    "grupos": number;
+    "minutos": number;
+    "sedes": string[] | null;
+}
+
+/**
+ * ResultadoDeBusqueda trae la lista de lo que se buscó. Las demás van vacías.
+ */
+export interface ResultadoDeBusqueda {
+    "profesores": ProfesorEncontrado[] | null;
+    "sedes": SedeEncontrada[] | null;
+    "materias": MateriaEncontrada[] | null;
+    "grupos": GrupoEncontrado[] | null;
+    "aulas": AulaEncontrada[] | null;
 }
 
 /**
@@ -284,6 +403,16 @@ export interface SedeDelCalendario {
 }
 
 /**
+ * SedeEncontrada es una sede de los resultados, con los grupos que pasaron los
+ * filtros y las horas de su semana con más clases.
+ */
+export interface SedeEncontrada {
+    "sede": domain$0.Sede;
+    "grupos": number;
+    "minutos": number;
+}
+
+/**
  * Semana es lo que hace falta para dibujar una semana: las clases, y las
  * horas de clase por materia y por profesor que sirven de leyenda.
  */
@@ -293,3 +422,19 @@ export interface Semana {
     "porProfesor": HorasDeProfesor[] | null;
     "sedes": SedeDelCalendario[] | null;
 }
+
+/**
+ * TipoDeResultado es la entidad que se busca.
+ */
+export enum TipoDeResultado {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    BuscarProfesores = "profesores",
+    BuscarSedes = "sedes",
+    BuscarMaterias = "materias",
+    BuscarGrupos = "grupos",
+    BuscarAulas = "aulas",
+};

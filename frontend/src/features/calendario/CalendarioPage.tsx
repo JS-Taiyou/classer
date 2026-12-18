@@ -154,7 +154,7 @@ export function CalendarioPage() {
             Mostrando {enPlural("grupos", gruposIds.length)}
             {gruposMostrados.length > 0 ? ` en este ciclo: ${gruposMostrados.join(", ")}` : " en este ciclo"}
           </span>
-          <Button variant="ghost" size="sm" className="h-7" onClick={() => poner("grupos", "")}>
+          <Button variant="ghost" size="sm" className="ml-auto h-auto whitespace-nowrap py-0" onClick={() => poner("grupos", "")}>
             Ver todos los grupos del ciclo
           </Button>
         </p>

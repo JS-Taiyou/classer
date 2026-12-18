@@ -446,6 +446,30 @@ Ejemplos que deben poder responderse: "profesores que dan clase en Sede Norte",
 Los resultados van en tabla y, cuando son grupos, pueden verse **en el
 calendario**.
 
+Cómo se entiende cada filtro:
+
+- Se buscan siempre **grupos que tienen al menos una clase** que cumpla día,
+  aula, modalidad y hora de inicio, además de su sede, materia, profesor y
+  ciclo. Los filtros de clase se refieren a la **misma** clase: «los lunes a
+  partir de las 15:00» pide una clase que cumpla las dos cosas.
+- El ciclo es un ámbito: «En curso y próximos» (por defecto), «Todos los
+  ciclos» o uno concreto.
+- El aula se elige después de la sede, porque los nombres de aula solo son
+  únicos dentro de una sede.
+- **Horas por semana** de un resultado son las de la semana con más clases
+  entre los grupos que cumplen los filtros: dos ciclos que no se solapan no
+  suman. El filtro de horas (mínimo y máximo) se aplica a esa cifra y solo
+  existe para profesores y para grupos.
+- Los filtros que aplican dependen de lo que se busca (la tabla de arriba); los
+  demás no se envían aunque sigan escritos.
+- Cada resultado lleva sus enlaces: el profesor, la sede o la materia a su
+  ficha; el grupo a la suya y, con el botón **Ver en calendario**, todos los
+  grupos encontrados al calendario de su ciclo. Hace falta que sean de un solo
+  ciclo; si abarcan varios, el botón lo explica.
+- Lo que sale de cada tipo: profesores con sus grupos, sus horas y sus sedes;
+  sedes y materias con sus grupos y sus horas; grupos como en su lista; aulas
+  con su sede, su capacidad, los grupos que las usan y su ocupación semanal.
+
 ## 11. Calendario semanal
 
 **Un solo componente, reutilizable** en todos los casos:
@@ -563,10 +587,19 @@ Además de lo previsto:
   paleta, distintos dentro de cada calendario; el rojo se reserva para las
   colisiones y la materia de demostración que lo usaba cambió de color.
 
-### H4 — Búsqueda avanzada
+### H4 — Búsqueda avanzada ✓ hecho
 
 - Constructor de filtros de §10 y "ver en calendario".
 - Aceptación: los tres ejemplos de §10 devuelven lo esperado.
+
+Además de lo previsto:
+
+- Los filtros aplicados se ven como etiquetas que se quitan una a una.
+- Las horas por semana no se suman entre ciclos que no se solapan: se toma la
+  semana con más clases.
+- Un rango al revés (mínimo mayor que máximo) se avisa junto a su campo.
+- La tabla de grupos de la lista global ensanchaba la ventana en un monitor
+  común; ahora se desplaza por dentro, como todas las tablas anchas.
 
 ## 13. Roadmap posterior
 

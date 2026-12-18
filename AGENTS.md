@@ -26,6 +26,7 @@ grupos_service.go         GruposService: grupos y horario (revisión en vivo,
                           guardar, borrar) y nombre sugerido.
 calendarios_service.go    CalendariosService: la semana de un ciclo, con
                           filtros y las clases en colisión marcadas.
+busqueda_service.go       BusquedaService: la búsqueda avanzada.
 configuracion_service.go ConfiguracionService: ajustes globales.
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
@@ -36,8 +37,9 @@ internal/
                          ciclos, máximo de horas, avisos de traslado y la carga
                          semanal de un profesor (resumen.go); la revisión
                          completa de un horario (revision.go), las colisiones
-                         ya guardadas (colisiones.go) y lo que dibuja el
-                         calendario semanal (calendario.go).
+                         ya guardadas (colisiones.go), lo que dibuja el
+                         calendario semanal (calendario.go) y la búsqueda
+                         avanzada (busqueda.go).
   store/                 Conexión, migraciones versionadas y repositorios.
     storetest/           Reparto de la base de pruebas entre paquetes de test.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
@@ -57,6 +59,8 @@ frontend/
   src/lib/calendario.ts  Cómo se acomoda y se pinta una semana (puro): reparto
                          de las clases que se pisan, rango de horas, colores,
                          textos y la dirección del calendario con sus filtros.
+  src/lib/busqueda.ts    Qué filtros aplican a cada tipo de resultado y cómo se
+                         arma el criterio que viaja al backend (puro).
   src/lib/colisiones.ts  Agrupar y nombrar las colisiones sin resolver.
   src/lib/eventos.ts     Aviso de que cambió un horario, para refrescar el aviso.
   src/lib/texto.ts       Comparar sin acentos, dar formato a fechas y horas.
@@ -266,6 +270,11 @@ Un formulario largo no cabe en un diálogo: Abrir grupo es una página
   al contenedor con `min-h-0 flex-1 overflow-auto`: el `<main>` del marco mide
   lo que queda de ventana.
 
+### Colisiones sin resolver
+
+Una **colisión sin resolver** es un choque ya guardado: dos o más clases del
+mismo profesor que se pisan y cuyos ciclos se solapan.
+
 - **No se guarda en ninguna tabla**: se calcula de los datos con
   `scheduling.ColisionesExistentes(grupos, involucra)`. Así el aviso no puede
   quedarse viejo: aparece cuando hay choques y se va cuando se corrigen. No
@@ -289,6 +298,31 @@ Un formulario largo no cabe en un diálogo: Abrir grupo es una página
 - En el calendario se pintan en rojo (ver «Calendario semanal»): basta con
   pasarle las colisiones a `scheduling.SemanaDe`. La ficha del profesor
   conserva la lista en rojo porque cada clase lleva a editar su grupo.
+
+### Búsqueda avanzada
+
+- `BusquedaService.Buscar(tipo, criterios)` es una capa fina: la consulta
+  filtra lo propio del grupo (sede, materia, profesor, ciclo) y
+  `scheduling.GruposQueCumplen` lo que es de sus clases. Luego
+  `scheduling.ResultadosDe` resume por la entidad pedida. Todo el criterio
+  está en `scheduling.CriteriosDeBusqueda`: añade ahí un filtro nuevo, con su
+  test, antes de tocar la interfaz.
+- Los filtros de clase (día, aula, modalidad, hora) se aplican a la **misma**
+  clase. No los filtres por separado y mezcles los resultados.
+- Las horas por semana de un resultado son las de la semana con más clases
+  (`semanaMasCargada`): no sumes grupos de ciclos que no se solapan.
+- En TypeScript, `FILTROS_POR_TIPO` (en `src/lib/busqueda.ts`) decide qué
+  filtros se muestran y se envían para cada tipo de resultado. Al cambiar de
+  tipo no se borra lo escrito: lo que no aplica no se envía y no aparece en
+  las etiquetas de filtros aplicados.
+- Las enumeraciones de Go llegan a TypeScript como `enum` con un miembro
+  `$zero`: no se comparan con cadenas (`"grupos"`) ni se usan como llaves de
+  un `Record`. Para la interfaz se usa un tipo de literales propio
+  (`QueSeBusca`) y se convierte al final (`TIPO_DE_RESULTADO`); para «sin
+  valor» se manda `ModalidadBloque.$zero`.
+- Una tabla ancha se desplaza por dentro: su envoltorio lleva
+  `min-w-0 overflow-x-auto` y la página, `min-w-0`. Sin eso, ensancha la
+  ventana (el área de contenido ya lleva `min-w-0` en `AppShell`).
 
 ### Base de datos: portabilidad
 
@@ -394,8 +428,12 @@ entradas desde el profesor (incrustado en su ficha), las sedes, las materias y
 los grupos, y las clases de una colisión pintadas en rojo junto con la del
 otro ciclo con que se pisan.
 
-Pendiente, en orden: búsqueda avanzada. El detalle y los criterios de
-aceptación de cada hito están en `docs/SPEC.md`.
+Y el hito H4: la búsqueda avanzada por profesores, sedes, materias, grupos y
+aulas, con filtros que se combinan y «Ver en calendario» para los grupos.
+
+Los cuatro hitos del plan están hechos. Queda lo del roadmap posterior (§13 del
+spec). El detalle y los criterios de aceptación de cada hito están en
+`docs/SPEC.md`.
 
 ## Entorno de desarrollo verificado
 

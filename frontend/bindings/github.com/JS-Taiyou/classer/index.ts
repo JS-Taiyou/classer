@@ -3,6 +3,7 @@
 
 import * as AppService from "./appservice.js";
 import * as AulasService from "./aulasservice.js";
+import * as BusquedaService from "./busquedaservice.js";
 import * as CalendariosService from "./calendariosservice.js";
 import * as CiclosService from "./ciclosservice.js";
 import * as ConfiguracionService from "./configuracionservice.js";
@@ -13,6 +14,7 @@ import * as SedesService from "./sedesservice.js";
 export {
     AppService,
     AulasService,
+    BusquedaService,
     CalendariosService,
     CiclosService,
     ConfiguracionService,

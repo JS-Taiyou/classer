@@ -86,7 +86,9 @@ export function AppShell() {
         </SidebarContent>
       </Sidebar>
 
-      <SidebarInset>
+      {/* min-w-0 para que una tabla ancha se desplace por dentro, en vez de
+          ensanchar la ventana. */}
+      <SidebarInset className="min-w-0">
         <header className="flex h-12 items-center gap-3 border-b bg-background px-4">
           <SidebarTrigger />
           <span className="text-sm text-muted-foreground">Asignación de horarios</span>
