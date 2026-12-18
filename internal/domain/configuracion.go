@@ -5,10 +5,9 @@ import "strings"
 // IDConfiguracion identifica la única fila de la tabla de configuración.
 const IDConfiguracion = "global"
 
-// Valores iniciales y límites de los ajustes globales.
+// Valores iniciales y límites de los ajustes globales. La duración por
+// defecto del ciclo (DefaultDuracionCiclo) está en enums.go, con su tipo.
 const (
-	// DefaultDuracionCiclo es la duración que se propone al crear un ciclo.
-	DefaultDuracionCiclo DuracionCiclo = CicloMensual
 	// DefaultMaximoHorasProfesor es el tope semanal con el que arranca la aplicación.
 	DefaultMaximoHorasProfesor = 30
 	// MaximoHorasAdmisible es el tope más alto que acepta el ajuste.

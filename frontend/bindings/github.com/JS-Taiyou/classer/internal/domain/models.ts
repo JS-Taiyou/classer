@@ -94,19 +94,22 @@ export enum DuracionCiclo {
      */
     $zero = "",
 
-    /**
-     * Valores iniciales y límites de los ajustes globales.
-     *
-     * DefaultDuracionCiclo es la duración que se propone al crear un ciclo.
-     */
-    DefaultDuracionCiclo = "mensual",
-
     CicloMensual = "mensual",
     CicloBimestral = "bimestral",
     CicloTrimestral = "trimestral",
     CicloCuatrimestral = "cuatrimestral",
     CicloSemestral = "semestral",
     CicloAnual = "anual",
+
+    /**
+     * DefaultDuracionCiclo es la duración que se propone al crear un ciclo. Vive
+     * aquí y no con los demás valores iniciales a propósito: el generador de
+     * bindings ordena los valores de un enum según el archivo en que se declaran,
+     * y con esta constante en otro archivo el orden cambiaba entre
+     * `wails3 task build` y `wails3 task common:generate:bindings`. Las constantes
+     * de un enum van todas en el mismo archivo.
+     */
+    DefaultDuracionCiclo = "mensual",
 };
 
 /**
