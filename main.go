@@ -39,6 +39,8 @@ func main() {
 			application.NewService(&AulasService{conexion: conexion}),
 			application.NewService(&CiclosService{conexion: conexion}),
 			application.NewService(&ConfiguracionService{conexion: conexion}),
+			application.NewService(&ProfesoresService{conexion: conexion}),
+			application.NewService(&MateriasService{conexion: conexion}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

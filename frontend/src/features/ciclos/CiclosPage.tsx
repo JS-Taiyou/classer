@@ -1,12 +1,21 @@
 import { useState } from "react"
-import { CalendarRangeIcon, FileSpreadsheetIcon, Loader2Icon, PlusIcon } from "lucide-react"
-import { aErrorApi, CiclosService, etiquetaDuracion, etiquetaEstado, type Ciclo } from "@/lib/api"
+import { CalendarRangeIcon, FileSpreadsheetIcon, Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import {
+  aErrorApi,
+  CiclosService,
+  ConfiguracionService,
+  DuracionCiclo,
+  etiquetaDuracion,
+  etiquetaEstado,
+  type Ciclo,
+} from "@/lib/api"
 import { TIPO_XLSX, descargarArchivo } from "@/lib/archivos"
 import { formatearFecha } from "@/lib/texto"
+import { enPlural } from "@/lib/listas"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
+import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
-import { ProximoHito } from "@/components/ProximoHito"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
+import { CicloFormDialog } from "@/features/ciclos/CicloFormDialog"
 
 // VARIANTE_ESTADO es el aspecto de la insignia de cada estado del ciclo.
 const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
@@ -27,14 +37,25 @@ const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
   finalizado: "outline",
 }
 
-// CiclosPage lista los ciclos, que son globales, con su estado y la exportación
-// a Excel de cada uno.
+type Formulario = { ciclo: Ciclo | null } | null
+
+// CiclosPage lista los ciclos, que son globales, con su estado, la exportación
+// a Excel de cada uno y el alta, la edición y el borrado.
 export function CiclosPage() {
-  const { datos, cargando, error, recargar } = useCarga(() => CiclosService.Listar(), [])
+  // La duración por defecto de los ajustes globales es la que se propone al
+  // crear un ciclo, así que se carga junto con la lista.
+  const { datos, cargando, error, recargar } = useCarga(
+    () => Promise.all([CiclosService.Listar(), ConfiguracionService.Obtener()]),
+    [],
+  )
   // exportando es el identificador del ciclo que se está exportando.
   const [exportando, setExportando] = useState<string | null>(null)
+  // formulario es null cuando el diálogo está cerrado; ciclo null significa "crear".
+  const [formulario, setFormulario] = useState<Formulario>(null)
+  const [aEliminar, setAEliminar] = useState<Ciclo | null>(null)
 
-  const ciclos = datos ?? []
+  const ciclos = datos?.[0] ?? []
+  const duracionPorDefecto = (datos?.[1].duracionCicloPorDefecto ?? DuracionCiclo.CicloMensual) as DuracionCiclo
 
   const exportar = async (ciclo: Ciclo) => {
     setExportando(ciclo.id)
@@ -63,15 +84,13 @@ export function CiclosPage() {
           <p className="text-sm text-muted-foreground">
             {ciclos.length === 0
               ? "Todavía no hay ciclos."
-              : `${ciclos.length} ${ciclos.length === 1 ? "ciclo" : "ciclos"}. Son globales: aplican a todas las sedes.`}
+              : `${enPlural("ciclos", ciclos.length)}. Son globales: aplican a todas las sedes.`}
           </p>
         </div>
-        <ProximoHito>
-          <Button disabled>
-            <PlusIcon aria-hidden="true" />
-            Nuevo ciclo
-          </Button>
-        </ProximoHito>
+        <Button onClick={() => setFormulario({ ciclo: null })}>
+          <PlusIcon aria-hidden="true" />
+          Nuevo ciclo
+        </Button>
       </header>
 
       {error ? <AvisoError error={error} alReintentar={() => void recargar()} /> : null}
@@ -90,12 +109,10 @@ export function CiclosPage() {
           descripcion="Los ciclos son los periodos en que se imparten los grupos. Son globales: valen para todas las sedes."
           icono={<CalendarRangeIcon aria-hidden="true" />}
           accion={
-            <ProximoHito>
-              <Button variant="outline" disabled>
-                <PlusIcon aria-hidden="true" />
-                Nuevo ciclo
-              </Button>
-            </ProximoHito>
+            <Button variant="outline" onClick={() => setFormulario({ ciclo: null })}>
+              <PlusIcon aria-hidden="true" />
+              Nuevo ciclo
+            </Button>
           }
         />
       ) : null}
@@ -125,13 +142,13 @@ export function CiclosPage() {
                     </div>
                   </TableCell>
                   <TableCell>{etiquetaDuracion(ciclo.duracion)}</TableCell>
-                  <TableCell className="tabular-nums">{formatearFecha(ciclo.fechaInicio)}</TableCell>
-                  <TableCell className="tabular-nums">{formatearFecha(ciclo.fechaFin)}</TableCell>
+                  <TableCell className="tabular-nums">{formatearFecha(String(ciclo.fechaInicio))}</TableCell>
+                  <TableCell className="tabular-nums">{formatearFecha(String(ciclo.fechaFin))}</TableCell>
                   <TableCell>
                     <Badge variant={VARIANTE_ESTADO[estado] ?? "outline"}>{etiquetaEstado(estado)}</Badge>
                   </TableCell>
                   <TableCell>
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-1">
                       <Button variant="outline" size="sm" onClick={() => void exportar(ciclo)} disabled={exportando !== null}>
                         {exportando === ciclo.id ? (
                           <Loader2Icon className="animate-spin" aria-hidden="true" />
@@ -140,6 +157,23 @@ export function CiclosPage() {
                         )}
                         Exportar a Excel
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Editar el ciclo ${ciclo.nombre}`}
+                        onClick={() => setFormulario({ ciclo })}
+                      >
+                        <PencilIcon aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive"
+                        aria-label={`Eliminar el ciclo ${ciclo.nombre}`}
+                        onClick={() => setAEliminar(ciclo)}
+                      >
+                        <Trash2Icon aria-hidden="true" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -147,6 +181,35 @@ export function CiclosPage() {
             </TableBody>
           </Table>
         </div>
+      ) : null}
+
+      {formulario ? (
+        <CicloFormDialog
+          key={formulario.ciclo?.id ?? "nuevo"}
+          ciclo={formulario.ciclo}
+          duracionPorDefecto={duracionPorDefecto}
+          alCerrar={() => setFormulario(null)}
+          alGuardar={() => {
+            setFormulario(null)
+            // El estado y el ciclo por defecto los calcula el backend: se
+            // vuelve a pedir la lista.
+            void recargar()
+          }}
+        />
+      ) : null}
+
+      {aEliminar ? (
+        <ConfirmDialog
+          abierto
+          titulo={`Eliminar el ciclo «${aEliminar.nombre}»`}
+          descripcion="Solo se puede borrar un ciclo que ya no tiene grupos. No se puede deshacer."
+          alCerrar={() => setAEliminar(null)}
+          alConfirmar={async () => {
+            await CiclosService.Eliminar(aEliminar.id)
+            toast.success(`Ciclo «${aEliminar.nombre}» eliminado`)
+            void recargar()
+          }}
+        />
       ) : null}
     </div>
   )

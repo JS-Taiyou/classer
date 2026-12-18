@@ -8,7 +8,7 @@ export function PorHacerPage({ titulo }: { titulo: string }) {
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold">{titulo}</h1>
-          <p className="text-sm text-muted-foreground">Próximo hito del plan de construcción.</p>
+          <p className="text-sm text-muted-foreground">Forma parte de un hito posterior del plan de construcción.</p>
         </div>
       </header>
       <EmptyState

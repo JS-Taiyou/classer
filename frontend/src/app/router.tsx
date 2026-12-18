@@ -2,7 +2,11 @@ import { createHashRouter, Navigate } from "react-router"
 import { AppLayout } from "@/app/AppLayout"
 import { ConfiguracionPage } from "@/features/configuracion/ConfiguracionPage"
 import { CiclosPage } from "@/features/ciclos/CiclosPage"
+import { MateriaDetailPage } from "@/features/materias/MateriaDetailPage"
+import { MateriasPage } from "@/features/materias/MateriasPage"
 import { PorHacerPage } from "@/features/PorHacerPage"
+import { ProfesorDetailPage } from "@/features/profesores/ProfesorDetailPage"
+import { ProfesoresPage } from "@/features/profesores/ProfesoresPage"
 import { SedesPage } from "@/features/sedes/SedesPage"
 import { SedeDetailPage } from "@/features/sedes/SedeDetailPage"
 
@@ -16,9 +20,12 @@ export const router = createHashRouter([
       { index: true, element: <Navigate to="/sedes" replace /> },
       { path: "sedes", Component: SedesPage },
       { path: "sedes/:id", Component: SedeDetailPage },
-      { path: "profesores", Component: () => <PorHacerPage titulo="Profesores" /> },
-      { path: "materias", Component: () => <PorHacerPage titulo="Materias" /> },
+      { path: "profesores", Component: ProfesoresPage },
+      { path: "profesores/:id", Component: ProfesorDetailPage },
+      { path: "materias", Component: MateriasPage },
+      { path: "materias/:id", Component: MateriaDetailPage },
       { path: "ciclos", Component: CiclosPage },
+      // Grupos, Calendario y Búsqueda avanzada son hitos posteriores (H2–H4).
       { path: "grupos", Component: () => <PorHacerPage titulo="Grupos" /> },
       { path: "calendario", Component: () => <PorHacerPage titulo="Calendario" /> },
       { path: "busqueda", Component: () => <PorHacerPage titulo="Búsqueda avanzada" /> },

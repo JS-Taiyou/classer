@@ -73,19 +73,19 @@ export enum DuracionCiclo {
      */
     $zero = "",
 
-    /**
-     * Valores iniciales y límites de los ajustes globales.
-     *
-     * DefaultDuracionCiclo es la duración que se propone al crear un ciclo.
-     */
-    DefaultDuracionCiclo = "mensual",
-
     CicloMensual = "mensual",
     CicloBimestral = "bimestral",
     CicloTrimestral = "trimestral",
     CicloCuatrimestral = "cuatrimestral",
     CicloSemestral = "semestral",
     CicloAnual = "anual",
+
+    /**
+     * Valores iniciales y límites de los ajustes globales.
+     *
+     * DefaultDuracionCiclo es la duración que se propone al crear un ciclo.
+     */
+    DefaultDuracionCiclo = "mensual",
 };
 
 /**
@@ -102,6 +102,45 @@ export enum EstadoCiclo {
     CicloActivo = "activo",
     CicloFinalizado = "finalizado",
 };
+
+/**
+ * Materia es lo que se enseña en un grupo.
+ */
+export interface Materia {
+    "id": string;
+    "createdAt": string;
+    "updatedAt": string;
+    "nombre": string;
+    "codigo": string | null;
+    "descripcion": string;
+    "color": string;
+}
+
+/**
+ * Profesor es quien imparte uno o varios grupos, en una o varias sedes.
+ * Nombres, Apellidos, RFC y correo son obligatorios y se pueden buscar; los
+ * teléfonos son opcionales, puede haber varios y no se buscan.
+ */
+export interface Profesor {
+    "id": string;
+    "createdAt": string;
+    "updatedAt": string;
+    "nombres": string;
+    "apellidos": string;
+
+    /**
+     * RFC se guarda en mayúsculas, para que dos escrituras distintas no eludan
+     * la unicidad.
+     */
+    "rfc": string;
+    "email": string;
+
+    /**
+     * Telefonos se guarda como una lista JSON en una columna de texto: viaja con
+     * el profesor en la misma consulta y funciona igual en cualquier dialecto.
+     */
+    "telefonos": string[] | null;
+}
 
 /**
  * Sede es un campus o punto físico donde se imparten clases.

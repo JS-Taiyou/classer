@@ -18,7 +18,10 @@ conexion.go              Conexión activa a la BD, plazos de llamada y ErrorAPI.
 app_service.go           Estado de la conexión (probar, guardar).
 sedes_service.go         SedesService: lo que la interfaz puede llamar.
 aulas_service.go         AulasService.
-ciclos_service.go        CiclosService: lista de ciclos y exporte a Excel.
+ciclos_service.go        CiclosService: ciclos (alta, edición, borrado) y exporte
+                         a Excel.
+profesores_service.go    ProfesoresService: profesores, su carga semanal y ficha.
+materias_service.go      MateriasService: materias y sus grupos por ciclo.
 configuracion_service.go ConfiguracionService: ajustes globales.
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
@@ -26,7 +29,8 @@ exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
 internal/
   domain/                Modelos (tablas), tipos de valor y validación de campos.
   scheduling/            Lógica pura de horarios: tramos, solapes, conflictos,
-                         ciclos, máximo de horas y avisos de traslado.
+                         ciclos, máximo de horas, avisos de traslado y la carga
+                         semanal de un profesor (resumen.go).
   store/                 Conexión, migraciones versionadas y repositorios.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
   seed/                  Datos de demostración y su comprobación.
@@ -38,6 +42,8 @@ frontend/
   src/features/<area>/   Una carpeta por área funcional.
   src/components/        Componentes propios (ui/ es de shadcn).
   src/lib/api.ts         Puerto único hacia el backend.
+  src/lib/texto.ts       Comparar sin acentos, dar formato a fechas y horas.
+  src/lib/listas.ts      Agrupar listas y formar plurales.
   src/lib/archivos.ts    Descarga de archivos cuando no hay ventana nativa.
   src/hooks/             Hooks compartidos.
 docs/SPEC.md             Especificación funcional y plan por hitos.
@@ -75,6 +81,10 @@ falla el embed, corre antes `cd frontend && npm run build`.
 misma línea (por ejemplo `CLASSER_DB_DSN=... wails3 task run:server`): la app
 arrancó con la configuración del archivo. Para probar con otro DSN, compila con
 `wails3 task build:server` y lanza el binario directo: `./bin/classer-server.exe`.
+
+Si Classer está abierto, Windows bloquea `bin/classer.exe` y `wails3 task build`
+falla al escribirlo. Sin cerrar la app del usuario:
+`wails3 task build APP_NAME=classer-prueba` compila el ejecutable con otro nombre.
 
 ### Tests
 
@@ -127,15 +137,33 @@ significa que alguien devolvió un `error` sin pasar por `errorAPI`.
   `SedesService.Listar`).
 - **Inglés en lo técnico**: `store`, `config`, `router`, `hooks`, `createdAt`.
 
-### Para añadir una rebanada (por ejemplo, Profesores)
+### Para añadir una rebanada (por ejemplo, Grupos)
+
+Profesores es la referencia completa de estos pasos: `profesores_service.go`,
+`internal/store/profesores.go` y `src/features/profesores/`.
 
 1. Modelo en `internal/domain/modelos.go`, con `TableName()`, `Normalizar()`
    y `Validar()`. Añádelo a `Modelos()`.
 2. Si hace falta, una **migración nueva** al final de `migraciones`.
 3. Repositorio en `internal/store/<entidad>.go`, con tests en `<entidad>_test.go`.
-4. Servicio en `<entidad>_service.go` y registro en `main.go`.
+   Borrado: primero cuenta dependencias (`Dependencias<Entidad>`) y, si hay,
+   devuelve `ErrorEnUso`; la interfaz lo explica en el diálogo de confirmación.
+4. Servicio en `<entidad>_service.go` y registro en `main.go`. Lo que se puede
+   editar entra como `<Entidad>Entrada` y se convierte con `a<Entidad>()`.
 5. Regenera bindings y re-exporta en `src/lib/api.ts`.
 6. Página en `src/features/<entidad>/` y ruta en `src/app/router.tsx`.
+
+En el frontend, cada entidad sigue el mismo patrón de tres piezas:
+
+- `<Entidad>Page.tsx`: lista con `Buscador`, alta y borrado. Filtra en memoria con
+  `coincide()` sobre los mismos campos que busca el backend.
+- `<Entidad>FormDialog.tsx`: alta y edición. Valida en el cliente lo que ya se
+  sabe (obligatorios) y pinta lo que devuelva el backend con `erroresPorCampo`.
+- `<Entidad>DetailPage.tsx`: la ficha, cargada con `useCarga`. Si lo que se
+  borró es la propia ficha, vuelve a la lista con `navigate`.
+
+Si varias fichas muestran grupos, reutiliza `src/components/ListaGrupos.tsx`
+(`mostrarSede`, `mostrarProfesor`).
 
 ### Base de datos: portabilidad
 
@@ -151,7 +179,8 @@ conecta a PostgreSQL. Para eso:
   texto ISO y ordenan igual en cualquier dialecto.
 - Unicidad sin distinguir mayúsculas: se revisa en la aplicación; el índice
   único de la base es la última línea de defensa. Otra forma de lograrlo es
-  normalizar antes de guardar: el RFC va en mayúsculas y el correo en minúsculas.
+  normalizar antes de guardar: el RFC va en mayúsculas, el correo y el color de
+  la materia en minúsculas.
 - Una lista corta que no se busca (los teléfonos) se guarda en una columna de
   texto con `gorm:"serializer:json"`. Así viaja en la misma consulta y no hace
   falta otra tabla.
@@ -189,6 +218,11 @@ En producción la base está en Neon, en la nube.
     (ver `src/components/ProximoHito.tsx`).
 - Rutas con hash (`createHashRouter`): la interfaz se sirve desde el esquema
   propio de la ventana.
+- Los campos de fecha son `<Input type="date">`, cuyo valor ya es `AAAA-MM-DD`,
+  el formato del backend. No hay que convertir.
+- Lo que calcula el backend (estado de un ciclo, ciclo por defecto, horas de un
+  profesor, fecha de fin propuesta) no se vuelve a calcular en TypeScript:
+  después de guardar se vuelve a pedir la lista con `recargar()`.
 - El gestor de paquetes es npm, que es el valor por defecto del Taskfile.
 
 ### Exportar archivos
@@ -206,13 +240,15 @@ En producción la base está en Neon, en la nube.
 
 Hecho: andamiaje completo, esquema migrado, lógica de horarios con tests, la
 primera rebanada (Sedes y Aulas) con pantalla de conexión, la configuración
-global, la lista de ciclos con exporte a Excel y el seed de demostración.
+global, la lista de ciclos con exporte a Excel, el seed de demostración y el
+hito H1 (Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado;
+ficha del profesor con sus horas por semana y sus grupos; ficha de la materia
+con sus grupos por sede).
 
-Pendiente, en orden: CRUD de Profesores, Materias y Ciclos, abrir grupo con el
-editor de horario y la detección de conflictos (donde se conectan el máximo de
-horas y el aviso de traslado, cuya lógica ya existe), calendarios, búsqueda
-avanzada. El detalle y los criterios de aceptación de cada hito están en
-`docs/SPEC.md`.
+Pendiente, en orden: abrir grupo con el editor de horario y la detección de
+conflictos (donde se conectan el máximo de horas y el aviso de traslado, cuya
+lógica ya existe), calendarios, búsqueda avanzada. El detalle y los criterios
+de aceptación de cada hito están en `docs/SPEC.md`.
 
 ## Entorno de desarrollo verificado
 

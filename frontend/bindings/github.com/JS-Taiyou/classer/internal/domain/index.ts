@@ -11,5 +11,7 @@ export type {
     Ciclo,
     Configuracion,
     Date,
+    Materia,
+    Profesor,
     Sede
 } from "./models.js";

@@ -1,12 +1,30 @@
 # Classer
 
-Aplicación de escritorio que asiste en la asignación de horarios de profesores:
-sedes, aulas, profesores, materias, ciclos y grupos con su horario semanal.
-Respeta un máximo de horas por profesor, avisa de clases en sedes distintas a
-horas demasiado seguidas y exporta cada ciclo a Excel.
+Aplicación de escritorio que asiste en la asignación de horarios de profesores
+de una institución con varias sedes. Está en construcción: la especificación
+completa está en [`docs/SPEC.md`](docs/SPEC.md), con el plan por hitos.
 
 - **Especificación completa:** [`docs/SPEC.md`](docs/SPEC.md)
 - **Guía para trabajar en el proyecto (humanos y agentes):** [`AGENTS.md`](AGENTS.md)
+
+## Qué hace hoy
+
+- **Sedes y aulas:** alta, edición, búsqueda y borrado.
+- **Profesores:** nombres, apellidos, RFC, correo y varios teléfonos. Cada uno
+  muestra sus horas de clase por semana y las sedes donde imparte; su ficha
+  desglosa las horas por materia y lista sus grupos por ciclo.
+- **Materias:** con código, descripción y color; su ficha lista los grupos de
+  cada sede, ciclo por ciclo.
+- **Ciclos:** globales, con su estado (programado, activo o finalizado). Al
+  crear uno se propone la fecha de fin a partir del inicio y la duración.
+- **Exporte a Excel** de cada ciclo: una hoja por sede con sus grupos y una con
+  todos los profesores y sus horas.
+- **Ajustes globales:** duración de ciclo por defecto, máximo de horas por
+  profesor por semana y margen entre sedes.
+
+Todavía no está construido: abrir grupos y asignar su horario (con la detección
+de conflictos y el aviso entre sedes), el calendario semanal y la búsqueda
+avanzada. La lógica de horarios detrás de todo eso ya existe y está probada.
 
 ## Stack
 

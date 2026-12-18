@@ -63,6 +63,90 @@ func (s *CiclosService) Listar() ([]CicloConEstado, error) {
 	return resultado, nil
 }
 
+// CicloEntrada son los campos editables de un ciclo. Las fechas van como AAAA-MM-DD.
+type CicloEntrada struct {
+	Nombre      string `json:"nombre"`
+	Duracion    string `json:"duracion"`
+	FechaInicio string `json:"fechaInicio"`
+	FechaFin    string `json:"fechaFin"`
+}
+
+// aCiclo convierte la entrada en el modelo, ya normalizado.
+func (e CicloEntrada) aCiclo() domain.Ciclo {
+	ciclo := domain.Ciclo{
+		Nombre:      e.Nombre,
+		Duracion:    domain.DuracionCiclo(e.Duracion),
+		FechaInicio: domain.Date(e.FechaInicio),
+		FechaFin:    domain.Date(e.FechaFin),
+	}
+	ciclo.Normalizar()
+	return ciclo
+}
+
+// FechaFinSugerida propone el último día de un ciclo: el mismo día de mes N
+// meses después del inicio, menos un día. La interfaz la pide cuando cambian
+// el inicio o la duración; el usuario puede corregirla.
+func (s *CiclosService) FechaFinSugerida(inicio, duracion string) (string, error) {
+	fecha, err := domain.ParsearFecha(inicio)
+	if err != nil {
+		return "", &ErrorAPI{Tipo: tipoValidacion, Mensaje: "Indica una fecha de inicio válida para proponer el fin."}
+	}
+	d := domain.DuracionCiclo(duracion)
+	if !d.Valida() {
+		return "", &ErrorAPI{Tipo: tipoValidacion, Mensaje: "La duración no es válida."}
+	}
+	return scheduling.FechaFinSugerida(fecha, d).String(), nil
+}
+
+// Crear guarda un ciclo nuevo.
+func (s *CiclosService) Crear(entrada CicloEntrada) (domain.Ciclo, error) {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return domain.Ciclo{}, err
+	}
+	ciclo := entrada.aCiclo()
+	if errs := ciclo.Validar(); !errs.Valida() {
+		return domain.Ciclo{}, errorAPI(errs)
+	}
+	ctx, cancel := contextoDeLlamada()
+	defer cancel()
+	if err := st.CrearCiclo(ctx, &ciclo); err != nil {
+		return domain.Ciclo{}, errorAPI(err)
+	}
+	return ciclo, nil
+}
+
+// Actualizar guarda los campos editables de un ciclo existente.
+func (s *CiclosService) Actualizar(id string, entrada CicloEntrada) (domain.Ciclo, error) {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return domain.Ciclo{}, err
+	}
+	ciclo := entrada.aCiclo()
+	if errs := ciclo.Validar(); !errs.Valida() {
+		return domain.Ciclo{}, errorAPI(errs)
+	}
+	ciclo.ID = id
+	ctx, cancel := contextoDeLlamada()
+	defer cancel()
+	if err := st.ActualizarCiclo(ctx, &ciclo); err != nil {
+		return domain.Ciclo{}, errorAPI(err)
+	}
+	guardado, err := st.ObtenerCiclo(ctx, id)
+	return guardado, errorAPI(err)
+}
+
+// Eliminar borra un ciclo que ya no tiene grupos.
+func (s *CiclosService) Eliminar(id string) error {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := contextoDeLlamada()
+	defer cancel()
+	return errorAPI(st.EliminarCiclo(ctx, id))
+}
+
 // ExportarExcel genera el libro de un ciclo: una hoja por sede con sus grupos
 // y una hoja con todos los profesores y sus horas (ver reports.CicloExcel).
 func (s *CiclosService) ExportarExcel(id string) (Exportacion, error) {
@@ -81,7 +165,7 @@ func (s *CiclosService) ExportarExcel(id string) (Exportacion, error) {
 	if err != nil {
 		return Exportacion{}, errorAPI(err)
 	}
-	profesores, err := st.ListarProfesores(ctx)
+	profesores, err := st.ListarProfesores(ctx, store.FiltroProfesor{})
 	if err != nil {
 		return Exportacion{}, errorAPI(err)
 	}

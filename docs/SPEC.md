@@ -3,7 +3,8 @@
 Aplicación de escritorio que asiste en la asignación de horarios de profesores.
 
 - **Estado:** andamiaje construido; Sedes y Aulas funcionales; configuración
-  global, consulta de ciclos y exporte a Excel; datos de demostración.
+  global, consulta de ciclos y exporte a Excel; datos de demostración;
+  Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado.
 - **Última actualización:** 2026-12-18.
 
 Este documento es la fuente de verdad de *qué* debe hacer Classer. *Cómo* está
@@ -84,6 +85,9 @@ Reglas que no son claves foráneas y se comprueban en la aplicación:
   la unicidad no depende de cómo se escriban.
 - Los teléfonos se guardan como una lista JSON en una columna de texto: puede
   haber cuantos haga falta, o ninguno.
+- El `color` de la materia es opcional. Si se indica, debe ser hexadecimal de
+  seis dígitos (`#2563eb`) y se guarda en minúsculas.
+- El `codigo` de la materia es opcional; escrito en blanco equivale a no tenerlo.
 
 ### 4.2 Campos del profesor
 
@@ -290,12 +294,15 @@ salvo los teléfonos.
 
 - Lista de tarjetas: nombre, **horas por semana** y las sedes donde imparte.
 - Al abrir: **calendario semanal coloreado por materia**, con la leyenda de
-  horas por materia, la lista de sus grupos y la edición.
+  horas por materia, la lista de sus grupos y la edición. El calendario llega
+  en H3; desde H1 la ficha trae los datos del profesor, las horas por semana con
+  su desglose por materia, las sedes y sus grupos de los ciclos que no han
+  terminado, agrupados por ciclo.
 
 ### 9.5 Materias
 
-- Lista con búsqueda. Cada materia abre sus grupos por sede y un botón
-  **Calendario**.
+- Lista con búsqueda. Cada materia abre sus grupos por sede, en el ciclo que se
+  elija (por defecto el activo), y un botón **Calendario**.
 
 ### 9.6 Grupos
 
@@ -309,7 +316,12 @@ Son globales: una sola lista para toda la institución.
 - Lista con el estado visible (programado, activo o finalizado), del más
   reciente al más antiguo. Si hay varios activos, se señala cuál se toma por
   defecto al abrir un grupo.
-- Alta, edición y borrado.
+- Alta, edición y borrado. No se puede borrar un ciclo con grupos: se explica
+  qué lo impide.
+- En el alta y en la edición, la duración propuesta es el ajuste global y el
+  inicio, hoy. La fecha de fin se **propone** a partir del inicio y la duración
+  (§6) cada vez que cambian; la que el usuario escribe a mano se respeta hasta
+  entonces. Al editar, la fecha guardada cuenta como escrita a mano.
 - **Exportar a Excel** en cada fila (ver §9.9).
 
 ### 9.8 Configuración
@@ -396,13 +408,21 @@ sede y de materia, desde Grupos y desde la Búsqueda avanzada.
   profesores con horas).
 - **Datos de demostración** (seed) con autocomprobación.
 
-### H1 — Profesores, Materias y Ciclos
+### H1 — Profesores, Materias y Ciclos ✓ hecho
 
 - CRUD de las tres entidades. Profesores con los campos de §4.2.
 - Profesores muestra horas por semana y sedes.
 - Alta de ciclos, con estado y fecha de fin propuesta.
 - Aceptación: cada entidad se crea, edita, busca y borra; un profesor sin
   grupos se puede borrar y uno con grupos no; el RFC y el correo no se repiten.
+
+Además de lo previsto:
+
+- La ficha del profesor desglosa las horas por materia y lista sus grupos por
+  ciclo (los de los ciclos que no han terminado).
+- La ficha de la materia lista sus grupos por sede, con un selector de ciclo.
+- El color y el código de la materia son opcionales; el color se valida.
+- El borrado bloqueado explica cuántos grupos lo impiden, en las tres entidades.
 
 ### H2 — Abrir grupo y editor de horario
 

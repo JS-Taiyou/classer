@@ -4,6 +4,9 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as domain$0 from "./internal/domain/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as scheduling$0 from "./internal/scheduling/models.js";
 
 /**
  * AulaEntrada son los campos editables de un aula.
@@ -26,6 +29,16 @@ export interface CicloConEstado {
      * PorDefecto señala el ciclo que se preselecciona al abrir un grupo.
      */
     "porDefecto": boolean;
+}
+
+/**
+ * CicloEntrada son los campos editables de un ciclo. Las fechas van como AAAA-MM-DD.
+ */
+export interface CicloEntrada {
+    "nombre": string;
+    "duracion": string;
+    "fechaInicio": string;
+    "fechaFin": string;
 }
 
 /**
@@ -90,6 +103,65 @@ export interface Exportacion {
      * como texto.
      */
     "contenidoBase64"?: string;
+}
+
+/**
+ * FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal y
+ * sus grupos de los ciclos que no han terminado.
+ */
+export interface FichaDeProfesor {
+    "profesor": domain$0.Profesor;
+    "carga": scheduling$0.CargaSemanal;
+    "grupos": scheduling$0.ResumenDeGrupo[] | null;
+}
+
+/**
+ * MateriaEnLista es una materia con cuántos grupos tiene en ciclos que no han terminado.
+ */
+export interface MateriaEnLista {
+    "materia": domain$0.Materia;
+    "grupos": number;
+}
+
+/**
+ * MateriaEntrada son los campos editables de una materia.
+ */
+export interface MateriaEntrada {
+    "nombre": string;
+    "codigo": string | null;
+    "descripcion": string;
+    "color": string;
+}
+
+/**
+ * ProfesorEnLista es un profesor con lo que muestra su tarjeta.
+ */
+export interface ProfesorEnLista {
+    "profesor": domain$0.Profesor;
+
+    /**
+     * HorasMin son sus minutos de clase por semana en los ciclos activos hoy.
+     */
+    "horasMin": number;
+
+    /**
+     * DeUltimoCiclo es true si hoy no hay ciclo activo con grupos suyos y las
+     * horas son las del último ciclo terminado.
+     */
+    "deUltimoCiclo": boolean;
+    "sedes": string[] | null;
+}
+
+/**
+ * ProfesorEntrada son los campos editables de un profesor. Todos son
+ * obligatorios salvo los teléfonos.
+ */
+export interface ProfesorEntrada {
+    "nombres": string;
+    "apellidos": string;
+    "rfc": string;
+    "email": string;
+    "telefonos": string[] | null;
 }
 
 /**

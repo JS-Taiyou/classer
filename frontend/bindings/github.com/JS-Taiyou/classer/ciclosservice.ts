@@ -13,7 +13,32 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as domain$0 from "./internal/domain/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * Actualizar guarda los campos editables de un ciclo existente.
+ */
+export function Actualizar(id: string, entrada: $models.CicloEntrada): $CancellablePromise<domain$0.Ciclo> {
+    return $Call.ByID(3078724602, id, entrada);
+}
+
+/**
+ * Crear guarda un ciclo nuevo.
+ */
+export function Crear(entrada: $models.CicloEntrada): $CancellablePromise<domain$0.Ciclo> {
+    return $Call.ByID(881486383, entrada);
+}
+
+/**
+ * Eliminar borra un ciclo que ya no tiene grupos.
+ */
+export function Eliminar(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1878705615, id);
+}
 
 /**
  * ExportarExcel genera el libro de un ciclo: una hoja por sede con sus grupos
@@ -21,6 +46,15 @@ import * as $models from "./models.js";
  */
 export function ExportarExcel(id: string): $CancellablePromise<$models.Exportacion> {
     return $Call.ByID(3088819648, id);
+}
+
+/**
+ * FechaFinSugerida propone el último día de un ciclo: el mismo día de mes N
+ * meses después del inicio, menos un día. La interfaz la pide cuando cambian
+ * el inicio o la duración; el usuario puede corregirla.
+ */
+export function FechaFinSugerida(inicio: string, duracion: string): $CancellablePromise<string> {
+    return $Call.ByID(3858448952, inicio, duracion);
 }
 
 /**

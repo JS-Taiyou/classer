@@ -143,7 +143,7 @@ func TestCargarDatosYGruposDeCiclo(t *testing.T) {
 	})
 
 	t.Run("los teléfonos del profesor van y vuelven", func(t *testing.T) {
-		profesores, err := st.ListarProfesores(ctx)
+		profesores, err := st.ListarProfesores(ctx, FiltroProfesor{})
 		if err != nil || len(profesores) != 2 {
 			t.Fatalf("ListarProfesores() = (%+v, %v)", profesores, err)
 		}

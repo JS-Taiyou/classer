@@ -206,6 +206,10 @@ func (p Profesor) Validar() ErroresValidacion {
 	return v.errores
 }
 
+// patronColor acepta un color hexadecimal de seis dígitos, como el que
+// produce el selector de color de la interfaz.
+var patronColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
 // Materia es lo que se enseña en un grupo.
 type Materia struct {
 	Modelo
@@ -221,7 +225,9 @@ func (Materia) TableName() string { return "materias" }
 func (m *Materia) Normalizar() {
 	m.Nombre = strings.TrimSpace(m.Nombre)
 	m.Descripcion = strings.TrimSpace(m.Descripcion)
-	m.Color = strings.TrimSpace(m.Color)
+	// El color se guarda en minúsculas, para que el mismo color escrito de dos
+	// formas quede igual.
+	m.Color = strings.ToLower(strings.TrimSpace(m.Color))
 	if m.Codigo != nil {
 		codigo := strings.TrimSpace(*m.Codigo)
 		if codigo == "" {
@@ -239,6 +245,9 @@ func (m Materia) Validar() ErroresValidacion {
 	v.maximo("nombre", m.Nombre, 200)
 	if m.Codigo != nil {
 		v.maximo("codigo", *m.Codigo, 40)
+	}
+	if m.Color != "" && !patronColor.MatchString(m.Color) {
+		v.errores = append(v.errores, ErrorCampo{"color", "El color debe ser hexadecimal de seis dígitos, como #2563eb, o quedar vacío."})
 	}
 	return v.errores
 }

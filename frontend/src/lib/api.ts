@@ -6,20 +6,29 @@ import {
   AulasService,
   ConfiguracionService,
   CiclosService,
+  MateriasService,
+  ProfesoresService,
   SedesService,
 } from "../../bindings/github.com/JS-Taiyou/classer"
 import { DuracionCiclo, EstadoCiclo } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
 
-export { AppService, AulasService, ConfiguracionService, CiclosService, SedesService, DuracionCiclo, EstadoCiclo }
+export { AppService, AulasService, ConfiguracionService, CiclosService, MateriasService, ProfesoresService, SedesService, DuracionCiclo, EstadoCiclo }
 export type {
   AulaEntrada,
   CicloConEstado,
+  CicloEntrada,
   ConfiguracionEntrada,
   EstadoConexion,
   Exportacion,
+  FichaDeProfesor,
+  MateriaEnLista,
+  MateriaEntrada,
+  ProfesorEnLista,
+  ProfesorEntrada,
   SedeEntrada,
 } from "../../bindings/github.com/JS-Taiyou/classer"
-export type { Aula, Ciclo, Configuracion, Sede } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+export type { Aula, Ciclo, Configuracion, Materia, Profesor, Sede } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+export type { CargaSemanal, HorasPorMateria, ResumenDeGrupo } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 
 // DURACIONES_CICLO lista las duraciones en el orden en que se muestran.
 // Debe coincidir con domain.DuracionesCiclo en Go.
@@ -34,6 +43,12 @@ export const DURACIONES_CICLO: ReadonlyArray<{ valor: DuracionCiclo; etiqueta: s
 
 export function etiquetaDuracion(valor: DuracionCiclo | string): string {
   return DURACIONES_CICLO.find((d) => d.valor === valor)?.etiqueta ?? String(valor)
+}
+
+// formatearHoras muestra minutos de clase como horas: "8 h", "7.5 h".
+export function formatearHoras(minutos: number): string {
+  const horas = minutos / 60
+  return `${horas.toLocaleString("es-MX", { maximumFractionDigits: 2 })} h`
 }
 
 // etiquetaEstado nombra el estado de un ciclo. Debe coincidir con

@@ -116,6 +116,46 @@ func TestValidaciones(t *testing.T) {
 
 const enBlanco = "   "
 
+// punteroDe devuelve un puntero al texto, para los campos opcionales.
+func punteroDe(texto string) *string { return &texto }
+
+func TestMateriaNormalizarYValidar(t *testing.T) {
+	m := Materia{Nombre: "  Inglés I  ", Codigo: punteroDe("  ING-101  "), Descripcion: " x ", Color: " #2563EB "}
+	m.Normalizar()
+	if m.Nombre != "Inglés I" || m.Codigo == nil || *m.Codigo != "ING-101" || m.Descripcion != "x" || m.Color != "#2563eb" {
+		t.Errorf("Normalizar() dejó la materia en %+v (código %v)", m, m.Codigo)
+	}
+	// Un código en blanco equivale a no tener código.
+	sinCodigo := Materia{Nombre: "Inglés I", Codigo: punteroDe("  ")}
+	sinCodigo.Normalizar()
+	if sinCodigo.Codigo != nil {
+		t.Errorf("un código en blanco debe quedar sin código, quedó %q", *sinCodigo.Codigo)
+	}
+
+	campos := func(m Materia) []string {
+		var nombres []string
+		for _, err := range m.Validar() {
+			nombres = append(nombres, err.Campo)
+		}
+		return nombres
+	}
+	if errs := (Materia{Nombre: "Inglés I"}).Validar(); !errs.Valida() {
+		t.Errorf("una materia con solo nombre es válida, dio %v", errs)
+	}
+	if got := campos(Materia{}); len(got) != 1 || got[0] != "nombre" {
+		t.Errorf("una materia vacía debe fallar solo en nombre, falló en %v", got)
+	}
+	// El color es opcional, pero si está debe ser hexadecimal de seis dígitos.
+	for _, color := range []string{"2563eb", "#2563e", "#2563ebff", "rojo"} {
+		if got := campos(Materia{Nombre: "Inglés I", Color: color}); len(got) != 1 || got[0] != "color" {
+			t.Errorf("color %q debe fallar solo en color, falló en %v", color, got)
+		}
+	}
+	if got := campos(Materia{Nombre: "Inglés I", Color: "#2563eb"}); len(got) != 0 {
+		t.Errorf("un color hexadecimal es válido, falló en %v", got)
+	}
+}
+
 func TestProfesorNormalizar(t *testing.T) {
 	p := Profesor{
 		Nombres:   "  ana elena ",
