@@ -514,3 +514,11 @@ cancelación de cargas obsoletas.
 
 Windows 11, Go 1.27.4, Node 26, npm 11, Wails v3.1.0, PostgreSQL 18 local.
 El usuario final usa macOS; ver "Despliegue" en `docs/SPEC.md`.
+
+Los saltos de línea son LF en todas las plataformas: lo fija `.gitattributes`,
+sin depender del `core.autocrlf` de cada máquina; solo los por lotes de
+Windows (`.bat`, `.cmd`) van con CRLF. Una copia de trabajo anterior a ese
+archivo puede tener CRLF, que `gofmt -l` marca aunque el código esté bien.
+Se reescribe con `git read-tree HEAD` y `git checkout-index --force --all`,
+que pisan los archivos rastreados: antes, confirma que no hay cambios sin
+commitear.

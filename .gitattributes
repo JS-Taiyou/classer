@@ -1,0 +1,16 @@
+# Saltos de línea: LF en todas las plataformas. Los archivos de texto se
+# guardan con LF y se sacan con LF en Windows, Linux y macOS, sea cual sea la
+# configuración core.autocrlf de cada máquina.
+* text=auto eol=lf
+
+# Los por lotes de Windows se quedan con CRLF: cmd.exe puede no encontrar sus
+# etiquetas (goto) en un archivo con saltos LF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios del proyecto: git no les toca el contenido.
+*.car binary
+*.icns binary
+*.ico binary
+*.jar binary
+*.png binary
