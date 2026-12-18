@@ -66,6 +66,46 @@ export interface CargaSemanal {
 }
 
 /**
+ * ClaseDelCalendario es una clase que se dibuja en el calendario semanal.
+ */
+export interface ClaseDelCalendario {
+    "grupoId": string;
+    "grupoNombre": string;
+    "materiaId": string;
+    "materiaNombre": string;
+
+    /**
+     * MateriaColor es el color de la materia; si no tiene, uno de la paleta
+     * que no lleve otra materia de este calendario.
+     */
+    "materiaColor": string;
+    "profesorId": string | null;
+    "profesorNombre": string;
+    "sedeId": string;
+    "sedeNombre": string;
+
+    /**
+     * AulaNombre es la del bloque; vacía si es a distancia o está por asignar.
+     */
+    "aulaNombre": string;
+    "cicloNombre": string;
+    "bloque": domain$0.BloqueHorario;
+
+    /**
+     * EnColision dice si la clase forma parte de una colisión sin resolver.
+     */
+    "enColision": boolean;
+
+    /**
+     * SoloPorColision dice si la clase no pasa el filtro del calendario y solo
+     * se dibuja porque se pisa con una que sí: es la otra parte de una
+     * colisión que cruza ciclos, o el grupo con que choca un resultado de una
+     * búsqueda. Siempre viene con EnColision.
+     */
+    "soloPorColision": boolean;
+}
+
+/**
  * ClaseEnColision es una clase ya guardada que compite por su horario con otra
  * del mismo profesor.
  */
@@ -134,6 +174,18 @@ export interface ExcesoHoras {
      * MaximoMin es el tope configurado, en minutos.
      */
     "maximoMin": number;
+}
+
+/**
+ * HorasDeProfesor son los minutos de clase semanales de un profesor entre los
+ * grupos que muestra el calendario, con el color con que se dibuja al
+ * colorear por profesor.
+ */
+export interface HorasDeProfesor {
+    "profesorId": string;
+    "nombre": string;
+    "minutos": number;
+    "color": string;
 }
 
 /**
@@ -218,4 +270,26 @@ export interface Revision {
      * Horas totaliza el horario candidato.
      */
     "horas": ResumenHoras;
+}
+
+/**
+ * SedeDelCalendario es una sede del calendario: su color al colorear por sede
+ * y sus minutos de clase semanales, que sirven de leyenda.
+ */
+export interface SedeDelCalendario {
+    "sedeId": string;
+    "nombre": string;
+    "color": string;
+    "minutos": number;
+}
+
+/**
+ * Semana es lo que hace falta para dibujar una semana: las clases, y las
+ * horas de clase por materia y por profesor que sirven de leyenda.
+ */
+export interface Semana {
+    "clases": ClaseDelCalendario[] | null;
+    "porMateria": HorasPorMateria[] | null;
+    "porProfesor": HorasDeProfesor[] | null;
+    "sedes": SedeDelCalendario[] | null;
 }

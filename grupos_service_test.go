@@ -38,6 +38,13 @@ func nuevaTiendaDeServicio(t *testing.T) (*conexion, store.Datos) {
 	if err := st.CargarDatos(context.Background(), &datos); err != nil {
 		t.Fatalf("CargarDatos() error = %v", err)
 	}
+	// Los ajustes globales no forman parte de los datos de demostración: se
+	// dejan por defecto para que las pruebas no dependan de lo que hubiera
+	// dejado otra ejecución contra la misma base.
+	cfg := domain.ConfiguracionPorDefecto()
+	if err := st.GuardarConfiguracion(context.Background(), &cfg); err != nil {
+		t.Fatalf("GuardarConfiguracion() error = %v", err)
+	}
 	return &conexion{tienda: st}, datos
 }
 

@@ -4,6 +4,7 @@
 import {
   AppService,
   AulasService,
+  CalendariosService,
   ConfiguracionService,
   CiclosService,
   GruposService,
@@ -19,6 +20,7 @@ import type { Colision } from "../../bindings/github.com/JS-Taiyou/classer/inter
 export {
   AppService,
   AulasService,
+  CalendariosService,
   ConfiguracionService,
   CiclosService,
   GruposService,
@@ -31,6 +33,8 @@ export {
 }
 export type {
   BloqueEntrada,
+  CalendarioSemanal,
+  FiltroCalendario,
   GrupoEnLista,
   GrupoEntrada,
   FiltroGrupos,
@@ -64,14 +68,18 @@ export type {
   AdvertenciaTraslado,
   BloqueExistente,
   CargaSemanal,
+  ClaseDelCalendario,
   ClaseEnColision,
   Colision,
   Conflicto,
   ExcesoHoras,
+  HorasDeProfesor,
   HorasPorMateria,
   ResumenDeGrupo,
   ResumenHoras,
   Revision,
+  SedeDelCalendario,
+  Semana,
 } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 
 // DURACIONES_CICLO lista las duraciones en el orden en que se muestran.
@@ -108,6 +116,13 @@ export function etiquetaEstado(estado: EstadoCiclo | string): string {
     default:
       return String(estado)
   }
+}
+
+// VARIANTE_ESTADO es el aspecto de la insignia de cada estado del ciclo.
+export const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
+  activo: "default",
+  programado: "secondary",
+  finalizado: "outline",
 }
 
 // cicloParaVerGrupos es el ciclo que se muestra al abrir una lista de grupos:

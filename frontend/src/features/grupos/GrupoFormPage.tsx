@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useNavigate, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { ArrowLeftIcon, CheckIcon, CircleCheckIcon, Loader2Icon, PlusIcon } from "lucide-react"
 import {
   aErrorApi,
@@ -16,6 +16,7 @@ import {
   type GrupoEntrada,
   type RevisionEnVivo,
 } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import {
   aBloques,
   clasesDe,
@@ -586,11 +587,22 @@ export function GrupoFormPage() {
             </CardContent>
           </Card>
 
-          <ProximoHito>
-            <Button variant="outline" className="w-full" disabled>
+          {/* El calendario muestra lo guardado: hasta guardar no hay grupo que ver. */}
+          {editando ? (
+            <Button
+              variant="outline"
+              className="w-full"
+              render={<Link to={rutaAlCalendario({ gruposIds: [id], cicloId: existente?.ciclo.id })} />}
+            >
               Ver el calendario de este grupo
             </Button>
-          </ProximoHito>
+          ) : (
+            <ProximoHito etiqueta="Guarda el grupo para verlo en el calendario.">
+              <Button variant="outline" className="w-full" disabled>
+                Ver el calendario de este grupo
+              </Button>
+            </ProximoHito>
+          )}
         </div>
       </div>
 

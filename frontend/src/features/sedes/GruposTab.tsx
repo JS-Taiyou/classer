@@ -1,21 +1,13 @@
 import { useState } from "react"
 import { PlusIcon } from "lucide-react"
 import { useNavigate } from "react-router"
-import {
-  cicloParaVerGrupos,
-  CiclosService,
-  etiquetaEstado,
-  GruposService,
-  type CicloConEstado,
-  type GrupoEnLista,
-} from "@/lib/api"
+import { cicloParaVerGrupos, CiclosService, GruposService, type CicloConEstado, type GrupoEnLista } from "@/lib/api"
 import { useCarga } from "@/hooks/useCarga"
 import { avisarCambioDeHorario } from "@/lib/eventos"
 import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SelectorDeCiclo } from "@/components/calendario/SelectorDeCiclo"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import { TablaGrupos } from "@/features/grupos/TablaGrupos"
@@ -53,32 +45,7 @@ export function GruposTab({ sedeId }: GruposTabProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">Ciclo</span>
-        <Select
-          items={ciclos.map((c) => ({ value: c.ciclo.id, label: c.ciclo.nombre }))}
-          value={cicloId}
-          onValueChange={(v) => {
-            if (v) setCicloElegido(v)
-          }}
-        >
-          <SelectTrigger className="w-64 max-w-full" aria-label="Ciclo">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {ciclos.map((c) => (
-                <SelectItem key={c.ciclo.id} value={c.ciclo.id}>
-                  {c.ciclo.nombre}
-                  <Badge variant={c.estado === "activo" ? "default" : c.estado === "programado" ? "secondary" : "outline"}>
-                    {etiquetaEstado(c.estado)}
-                  </Badge>
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
+      <SelectorDeCiclo ciclos={ciclos} valor={cicloId} alCambiar={setCicloElegido} className="w-64 max-w-full" />
 
       {error ? <AvisoError error={error} alReintentar={() => void recargar()} /> : null}
 

@@ -2,13 +2,13 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { Building2Icon, CalendarDaysIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { type Sede, SedesService } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { useCarga } from "@/hooks/useCarga"
 import { coincide } from "@/lib/texto"
 import { AvisoError } from "@/components/AvisoError"
 import { Buscador } from "@/components/Buscador"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
-import { ProximoHito } from "@/components/ProximoHito"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -136,11 +136,14 @@ export function SedesPage() {
                         <PlusIcon aria-hidden="true" />
                         Abrir grupo
                       </Button>
-                      <ProximoHito>
-                        <Button variant="ghost" size="icon-sm" disabled aria-label="Calendario de la sede">
-                          <CalendarDaysIcon aria-hidden="true" />
-                        </Button>
-                      </ProximoHito>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Calendario de ${sede.nombre}`}
+                        render={<Link to={rutaAlCalendario({ sedeId: sede.id })} />}
+                      >
+                        <CalendarDaysIcon aria-hidden="true" />
+                      </Button>
                       <Button variant="ghost" size="icon-sm" aria-label="Editar sede" onClick={() => setFormulario({ sede })}>
                         <PencilIcon aria-hidden="true" />
                       </Button>

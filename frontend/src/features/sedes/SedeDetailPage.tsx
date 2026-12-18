@@ -2,10 +2,10 @@ import { useState } from "react"
 import { ArrowLeftIcon, CalendarDaysIcon, PencilIcon, PlusIcon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
 import { SedesService } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { EmptyState } from "@/components/EmptyState"
-import { ProximoHito } from "@/components/ProximoHito"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -14,8 +14,8 @@ import { GruposTab } from "@/features/sedes/GruposTab"
 import { SedeFormDialog } from "@/features/sedes/SedeFormDialog"
 
 // SedeDetailPage es la ficha de una sede: sus datos, los botones de abrir grupo
-// y calendario, y las pestañas de aulas y grupos. Los ciclos no están aquí
-// porque son globales.
+// y de ver su calendario, y las pestañas de aulas y grupos. Los ciclos no están
+// aquí porque son globales.
 export function SedeDetailPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -75,12 +75,10 @@ export function SedeDetailPage() {
             <PlusIcon aria-hidden="true" />
             Abrir grupo
           </Button>
-          <ProximoHito>
-            <Button variant="outline" disabled>
-              <CalendarDaysIcon aria-hidden="true" />
-              Calendario
-            </Button>
-          </ProximoHito>
+          <Button variant="outline" render={<Link to={rutaAlCalendario({ sedeId: sede.id })} />}>
+            <CalendarDaysIcon aria-hidden="true" />
+            Calendario
+          </Button>
         </div>
       </header>
 

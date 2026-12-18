@@ -23,6 +23,9 @@ type FiltroGrupo struct {
 	Vigentes bool
 	// Dia es un día de la semana (1 = lunes); con 0 no filtra.
 	Dia int
+	// IDs deja solo esos grupos. Sirve para ver en el calendario el resultado
+	// de una búsqueda.
+	IDs []string
 }
 
 // ListarGrupos devuelve los grupos que pasan el filtro, completos (ver
@@ -59,6 +62,9 @@ func (s *Store) ListarGrupos(ctx context.Context, filtro FiltroGrupo) ([]domain.
 		if filtro.Dia > 0 {
 			consulta = consulta.Where("id IN (?)",
 				s.db.Model(&domain.BloqueHorario{}).Select("grupo_id").Where("dia_semana = ?", filtro.Dia))
+		}
+		if len(filtro.IDs) > 0 {
+			consulta = consulta.Where("id IN ?", filtro.IDs)
 		}
 		return consulta
 	})

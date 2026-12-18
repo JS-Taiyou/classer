@@ -7,7 +7,9 @@ import {
   ProfesoresService,
   type Colision,
   type ResumenDeGrupo,
+  VARIANTE_ESTADO,
 } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { agruparPor } from "@/lib/listas"
 import { cuandoDe, clasesDe, contarColisiones } from "@/lib/colisiones"
 import { useCarga } from "@/hooks/useCarga"
@@ -15,18 +17,17 @@ import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { ListaGrupos } from "@/components/ListaGrupos"
-import { ProximoHito } from "@/components/ProximoHito"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
+import { TarjetaCalendario } from "@/features/calendario/TarjetaCalendario"
 import { ProfesorFormDialog } from "@/features/profesores/ProfesorFormDialog"
 
 // ProfesorDetailPage es la ficha de un profesor: sus datos, sus horas por
-// semana con el desglose por materia, sus sedes y sus grupos. El calendario
-// semanal llega en un hito posterior.
+// semana con el desglose por materia, sus sedes, sus grupos y su calendario.
 export function ProfesorDetailPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -114,12 +115,10 @@ export function ProfesorDetailPage() {
             <PencilIcon aria-hidden="true" />
             Editar
           </Button>
-          <ProximoHito>
-            <Button variant="outline" disabled>
-              <CalendarDaysIcon aria-hidden="true" />
-              Calendario
-            </Button>
-          </ProximoHito>
+          <Button variant="outline" render={<Link to={rutaAlCalendario({ profesorId: profesor.id })} />}>
+            <CalendarDaysIcon aria-hidden="true" />
+            Ver en el calendario
+          </Button>
           <Button
             variant="destructive"
             onClick={() => setConfirmandoBorrado(true)}
@@ -203,7 +202,7 @@ export function ProfesorDetailPage() {
                   <section key={cicloId} className="flex flex-col gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-medium">
                       {ejemplo?.ciclo}
-                      <Badge variant={ejemplo?.estado === "activo" ? "default" : "secondary"}>
+                      <Badge variant={VARIANTE_ESTADO[ejemplo?.estado ?? ""] ?? "outline"}>
                         {etiquetaEstado(ejemplo?.estado ?? "")}
                       </Badge>
                     </h3>
@@ -215,6 +214,13 @@ export function ProfesorDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <TarjetaCalendario
+        filtro={{ profesorId: profesor.id }}
+        colorear="materia"
+        titulo="Calendario"
+        descripcion="Sus clases en el ciclo que elijas, coloreadas por materia. Las que se pisan con otra suya se ven en rojo."
+      />
 
       {editando ? (
         <ProfesorFormDialog
@@ -241,9 +247,9 @@ export function ProfesorDetailPage() {
   )
 }
 
-// AvisoDeColisiones muestra en rojo las clases de este profesor que compiten
-// por el mismo horario. Hasta que llegue el calendario semanal (H3), que las
-// pintará ahí, esta lista es donde se ven; cada clase lleva a editar su grupo.
+// AvisoDeColisiones lista en rojo las clases de este profesor que compiten
+// por el mismo horario; el calendario de abajo las pinta. Cada clase lleva a
+// editar su grupo, que es donde se corrigen.
 function AvisoDeColisiones({ colisiones }: { colisiones: Colision[] }) {
   return (
     <Alert variant="destructive">

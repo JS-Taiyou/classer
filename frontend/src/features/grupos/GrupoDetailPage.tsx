@@ -7,8 +7,9 @@ import {
   formatearHoras,
   GruposService,
   ModalidadBloque,
-  type EstadoCiclo,
+  VARIANTE_ESTADO,
 } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { describirClase, formatearDuracion, nombreDia, tramoDe } from "@/lib/horario"
 import { formatearFecha } from "@/lib/texto"
 import { enPlural } from "@/lib/listas"
@@ -16,7 +17,6 @@ import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
-import { ProximoHito } from "@/components/ProximoHito"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -31,15 +31,8 @@ import {
 } from "@/components/ui/table"
 import { toast } from "@/components/ui/toast"
 
-// VARIANTE_ESTADO es el aspecto de la insignia de cada estado del ciclo.
-const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
-  activo: "default",
-  programado: "secondary",
-  finalizado: "outline",
-}
-
-// GrupoDetailPage es la ficha de un grupo: sus datos y su horario semanal. El
-// calendario llega en un hito posterior.
+// GrupoDetailPage es la ficha de un grupo: sus datos, su horario semanal y el
+// enlace a su calendario.
 export function GrupoDetailPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -121,7 +114,7 @@ export function GrupoDetailPage() {
               {ciclo.nombre}
             </Link>
             {estado ? (
-              <Badge variant={VARIANTE_ESTADO[estado] ?? "outline"}>{etiquetaEstado(estado as EstadoCiclo)}</Badge>
+              <Badge variant={VARIANTE_ESTADO[estado ?? ""] ?? "outline"}>{etiquetaEstado(estado ?? "")}</Badge>
             ) : null}
           </p>
         </div>
@@ -130,12 +123,10 @@ export function GrupoDetailPage() {
             <PencilIcon aria-hidden="true" />
             Editar
           </Button>
-          <ProximoHito>
-            <Button variant="outline" disabled>
-              <CalendarDaysIcon aria-hidden="true" />
-              Ver calendario
-            </Button>
-          </ProximoHito>
+          <Button variant="outline" render={<Link to={rutaAlCalendario({ gruposIds: [datosDelGrupo.id], cicloId: ciclo.id })} />}>
+            <CalendarDaysIcon aria-hidden="true" />
+            Ver calendario
+          </Button>
           <Button variant="destructive" onClick={() => setConfirmandoBorrado(true)}>
             <Trash2Icon aria-hidden="true" />
             Eliminar

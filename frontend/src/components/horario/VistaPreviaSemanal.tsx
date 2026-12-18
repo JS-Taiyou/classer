@@ -1,4 +1,5 @@
 import type { BloqueExistente, Conflicto } from "@/lib/api"
+import { repartir, rangoDeHoras, type TramoOcupado } from "@/lib/calendario"
 import { DIAS, clasesDe, finDe, finDeBloque, nombreDia, nombreDiaCorto, type EstadoHorario } from "@/lib/horario"
 import { formatearHora } from "@/lib/texto"
 import { cn } from "cn"
@@ -6,10 +7,7 @@ import { cn } from "cn"
 const PX_POR_HORA = 48
 
 // Caja es un bloque dibujado: el tramo que ocupa en el día y cómo se pinta.
-interface Caja {
-  dia: number
-  inicio: number
-  fin: number
+interface Caja extends TramoOcupado {
   // descanso, si lo tiene, para pintarlo más claro dentro de la clase.
   descanso?: { inicio: number; fin: number }
   titulo: string
@@ -30,34 +28,10 @@ interface VistaPreviaSemanalProps {
   nombreDelGrupo: string
 }
 
-// repartir acomoda lado a lado a los bloques que se pisan en un mismo día,
-// para que se vean los dos: cada uno va a la primera "pista" libre cuando
-// empieza, y los que están abiertos a la vez se reparten el ancho.
-function repartir(cajas: Caja[]): Array<{ caja: Caja; izquierda: number; ancho: number }> {
-  const ordenadas = [...cajas].sort((a, b) => a.inicio - b.inicio || a.fin - b.fin)
-  const finDePista: number[] = []
-  const pista = ordenadas.map((caja) => {
-    let libre = finDePista.findIndex((fin) => fin <= caja.inicio)
-    if (libre === -1) {
-      libre = finDePista.length
-      finDePista.push(0)
-    }
-    finDePista[libre] = caja.fin
-    return libre
-  })
-  return ordenadas.map((caja, i) => {
-    const abiertas = new Set<number>()
-    ordenadas.forEach((otra, j) => {
-      if (otra.inicio < caja.fin && caja.inicio < otra.fin) abiertas.add(pista[j])
-    })
-    const orden = [...abiertas].sort((a, b) => a - b)
-    return { caja, izquierda: orden.indexOf(pista[i]) / orden.length, ancho: 1 / orden.length }
-  })
-}
-
 // VistaPreviaSemanal dibuja la semana: las clases que el profesor ya tiene y,
 // encima, las del grupo que se está capturando. Las que chocan se pintan en
-// rojo. Es una vista fija, más simple que el calendario de §11 del spec.
+// rojo. Es una vista fija, más simple que el calendario de §11 del spec; en
+// cambio, comparte con él cómo se acomodan las clases que se pisan.
 export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreDelGrupo }: VistaPreviaSemanalProps) {
   const candidatas: Caja[] = clasesDe(horario).map(({ dia, tramo, indice }) => {
     const choca = conflictos.some((conflicto) => conflicto.indiceBloque === indice)
@@ -81,12 +55,14 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
     tipo: "existente",
   }))
   const todas = [...candidatas, ...existentes]
+  const porDia = DIAS.map((dia) => {
+    const delDia = todas.filter((caja) => caja.dia === dia)
+    const posiciones = repartir(delDia)
+    return delDia.map((caja, i) => ({ caja, ...posiciones[i] }))
+  })
 
   // El rango de horas abarca todas las clases, con una hora de aire.
-  const primeras = todas.map((caja) => caja.inicio)
-  const ultimas = todas.map((caja) => caja.fin)
-  const desde = Math.max(0, Math.floor(Math.min(8 * 60, ...primeras) / 60) * 60 - 60)
-  const hasta = Math.min(1440, Math.ceil(Math.max(20 * 60, ...ultimas) / 60) * 60 + 60)
+  const { desde, hasta } = rangoDeHoras(todas)
   const alto = ((hasta - desde) / 60) * PX_POR_HORA
   const cada = hasta - desde > 16 * 60 ? 2 : 1
   const horas: number[] = []
@@ -141,11 +117,11 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
               </div>
             ))}
 
-            {DIAS.map((dia) => (
-              <div key={dia} className={cn("relative border-l", diasActivos.has(dia) ? "bg-accent/20" : "")}>
-                {repartir(todas.filter((caja) => caja.dia === dia)).map(({ caja, izquierda, ancho }, i) => (
+            {porDia.map((cajas, i) => (
+              <div key={DIAS[i]} className={cn("relative border-l", diasActivos.has(DIAS[i]) ? "bg-accent/20" : "")}>
+                {cajas.map(({ caja, izquierda, ancho }, j) => (
                   <div
-                    key={i}
+                    key={j}
                     className={cn(
                       "absolute overflow-hidden rounded-sm border px-1 py-0.5 text-[10px] leading-tight",
                       caja.tipo === "candidata" && "border-foreground/20 text-white",
@@ -159,7 +135,7 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
                       width: `calc(${ancho * 100}% - 4px)`,
                       backgroundColor: caja.tipo === "candidata" ? color || "var(--primary)" : undefined,
                     }}
-                    title={`${nombreDiaCorto(dia)} ${formatearHora(caja.inicio)} – ${formatearHora(caja.fin)} · ${caja.titulo}`}
+                    title={`${nombreDiaCorto(DIAS[i])} ${formatearHora(caja.inicio)} – ${formatearHora(caja.fin)} · ${caja.titulo}`}
                   >
                     <span className="line-clamp-2 font-medium">{caja.titulo}</span>
                     {caja.subtitulo ? <span className="block truncate text-muted-foreground">{caja.subtitulo}</span> : null}

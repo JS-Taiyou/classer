@@ -22,8 +22,10 @@ ciclos_service.go        CiclosService: ciclos (alta, edición, borrado) y expor
                          a Excel.
 profesores_service.go    ProfesoresService: profesores, su carga semanal y ficha.
 materias_service.go      MateriasService: materias y sus grupos por ciclo.
-grupos_service.go        GruposService: grupos y horario (revisión en vivo,
-                         guardar, borrar) y nombre sugerido.
+grupos_service.go         GruposService: grupos y horario (revisión en vivo,
+                          guardar, borrar) y nombre sugerido.
+calendarios_service.go    CalendariosService: la semana de un ciclo, con
+                          filtros y las clases en colisión marcadas.
 configuracion_service.go ConfiguracionService: ajustes globales.
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
@@ -33,8 +35,9 @@ internal/
   scheduling/            Lógica pura de horarios: tramos, solapes, conflictos,
                          ciclos, máximo de horas, avisos de traslado y la carga
                          semanal de un profesor (resumen.go); la revisión
-                         completa de un horario (revision.go) y las colisiones
-                         ya guardadas (colisiones.go).
+                         completa de un horario (revision.go), las colisiones
+                         ya guardadas (colisiones.go) y lo que dibuja el
+                         calendario semanal (calendario.go).
   store/                 Conexión, migraciones versionadas y repositorios.
     storetest/           Reparto de la base de pruebas entre paquetes de test.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
@@ -47,8 +50,13 @@ frontend/
   src/features/<area>/   Una carpeta por área funcional.
   src/components/        Componentes propios (ui/ es de shadcn).
     horario/             Editor de horario, sus avisos y la vista previa semanal.
+    calendario/          El calendario semanal (CalendarioSemanal), su leyenda y
+                         el selector de ciclo.
   src/lib/api.ts         Puerto único hacia el backend.
   src/lib/horario.ts     Estado del editor de horario y sus cambios (puro).
+  src/lib/calendario.ts  Cómo se acomoda y se pinta una semana (puro): reparto
+                         de las clases que se pisan, rango de horas, colores,
+                         textos y la dirección del calendario con sus filtros.
   src/lib/colisiones.ts  Agrupar y nombrar las colisiones sin resolver.
   src/lib/eventos.ts     Aviso de que cambió un horario, para refrescar el aviso.
   src/lib/texto.ts       Comparar sin acentos, dar formato a fechas y horas.
@@ -119,8 +127,15 @@ falla al escribirlo. Sin cerrar la app del usuario:
   (o `tiendaDePrueba(t)`, que ya lo hace): es un candado de PostgreSQL que hace
   esperar a un paquete hasta que el anterior terminó. Sin él, `go test` con
   varios paquetes a la vez se pisan entre sí.
-- `grupos_service_test.go` (paquete `main`) carga el seed en la base de pruebas
-  y recorre los criterios de aceptación de H2 contra `GruposService`.
+- Los tests de los servicios (paquete `main`) parten de
+  `nuevaTiendaDeServicio(t)`: carga el seed en la base de pruebas y **deja los
+  ajustes globales por defecto**. Los ajustes no son parte del seed y quedan
+  como los dejó la última ejecución: sin ese reinicio, un máximo de horas
+  cambiado en otra prueba rompe las que cuentan con el valor por defecto.
+  `grupos_service_test.go` recorre los criterios de aceptación de H2 contra
+  `GruposService`; `calendarios_service_test.go`, los de H3, y crea las
+  colisiones como lo haría el usuario: adelantando un ciclo con
+  `AceptarColisiones`.
 
 ## Cómo viaja una llamada
 
@@ -221,10 +236,35 @@ Un formulario largo no cabe en un diálogo: Abrir grupo es una página
 - Un aviso de una fila compartida por varios días se muestra una vez por día
   afectado, con el nombre del día delante (`MensajesDeClase` con `prefijo`).
 
-### Colisiones sin resolver
+### Calendario semanal
 
-Una **colisión sin resolver** es un choque ya guardado: dos o más clases del
-mismo profesor que se pisan y cuyos ciclos se solapan.
+- **Un solo componente**: `src/components/calendario/CalendarioSemanal.tsx` lo
+  dibuja todo. Recibe una `Semana` (lo que devuelve `CalendariosService.Ver`)
+  y el criterio de color; no consulta nada. Lo usan la página
+  `/calendario` (`features/calendario/CalendarioPage.tsx`) y la tarjeta con
+  selector de ciclo de la ficha del profesor (`TarjetaCalendario`); los
+  estados de carga, error y vacío están en `CuerpoDelCalendario`.
+- **El backend resuelve, la interfaz solo acomoda.** Colores, horas de la
+  leyenda, qué clases están en colisión y cuáles se añaden por ella vienen
+  resueltos en la `Semana` (`internal/scheduling/calendario.go`). En TypeScript
+  solo hay geometría (`repartir`, `rangoDeHoras` en `src/lib/calendario.ts`), que
+  comparte con la vista previa del editor.
+- **Rojo es de las colisiones.** Una clase en colisión va en rojo sólido; la
+  que se añade por la colisión (`soloPorColision`, porque es de otro ciclo o
+  no pasa el filtro) va en rojo punteado y dice su ciclo. No uses rojo para
+  otra cosa en el calendario, y no pintes de rojo una clase por tu cuenta: la
+  marca la pone el backend.
+- **Los filtros viajan en la dirección**:
+  `#/calendario?ciclo=…&sede=…&materia=…&profesor=…&grupos=id1,id2`. Para
+  llegar al calendario desde otra página usa `rutaAlCalendario(filtro)` y no
+  armes la cadena a mano. Cambiar un filtro reemplaza la dirección
+  (`replace`), para que «atrás» vuelva a la página de origen.
+- Sin `ciclo` en la dirección, el backend elige el que se toma por defecto;
+  el selector muestra el que vino en la respuesta.
+- Una página que deba llenar la ventana y desplazarse por dentro (como el
+  calendario) cuelga de `flex min-h-0 flex-1 flex-col` y deja el desplazamiento
+  al contenedor con `min-h-0 flex-1 overflow-auto`: el `<main>` del marco mide
+  lo que queda de ventana.
 
 - **No se guarda en ninguna tabla**: se calcula de los datos con
   `scheduling.ColisionesExistentes(grupos, involucra)`. Así el aviso no puede
@@ -246,6 +286,9 @@ mismo profesor que se pisan y cuyos ciclos se solapan.
 - Un cambio de fechas que deja **las mismas** colisiones que ya había no
   vuelve a pedir el check: una colisión se reconoce por los ids de sus bloques
   (`Colision.clave()`).
+- En el calendario se pintan en rojo (ver «Calendario semanal»): basta con
+  pasarle las colisiones a `scheduling.SemanaDe`. La ficha del profesor
+  conserva la lista en rojo porque cada clase lleva a editar su grupo.
 
 ### Base de datos: portabilidad
 
@@ -345,9 +388,14 @@ más las colisiones sin resolver: el cambio de fechas de un ciclo se bloquea
 si deja clases pisándose, se acepta con un check y queda un aviso en todas
 las vistas generales.
 
-Pendiente, en orden: calendarios (con las clases de una colisión pintadas en
-rojo), búsqueda avanzada. El detalle y los criterios de aceptación de cada
-hito están en `docs/SPEC.md`.
+Hecho también el hito H3: el calendario semanal único y reutilizable, con
+color por materia, profesor o sede, selector de ciclo, filtros en la dirección,
+entradas desde el profesor (incrustado en su ficha), las sedes, las materias y
+los grupos, y las clases de una colisión pintadas en rojo junto con la del
+otro ciclo con que se pisan.
+
+Pendiente, en orden: búsqueda avanzada. El detalle y los criterios de
+aceptación de cada hito están en `docs/SPEC.md`.
 
 ## Entorno de desarrollo verificado
 

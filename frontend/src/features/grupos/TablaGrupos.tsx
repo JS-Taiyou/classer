@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 import { CalendarDaysIcon, PencilIcon, Trash2Icon } from "lucide-react"
-import { etiquetaEstado, formatearHoras, type GrupoEnLista } from "@/lib/api"
-import { ProximoHito } from "@/components/ProximoHito"
+import { etiquetaEstado, formatearHoras, type GrupoEnLista, VARIANTE_ESTADO } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,13 +12,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-
-// VARIANTE_ESTADO es el aspecto de la insignia de cada estado del ciclo.
-const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
-  activo: "default",
-  programado: "secondary",
-  finalizado: "outline",
-}
 
 interface TablaGruposProps {
   grupos: GrupoEnLista[]
@@ -31,7 +24,7 @@ interface TablaGruposProps {
 
 // TablaGrupos enumera grupos. La usan la lista global y la pestaña de grupos
 // de la sede; cada una decide si muestra la sede y el ciclo, y si permite
-// editarlos o borrarlos.
+// verlos en el calendario, editarlos o borrarlos.
 export function TablaGrupos({ grupos, mostrarSede = false, mostrarCiclo = false, alEditar, alEliminar }: TablaGruposProps) {
   return (
     <div className="overflow-hidden rounded-lg border">
@@ -83,11 +76,14 @@ export function TablaGrupos({ grupos, mostrarSede = false, mostrarCiclo = false,
                 {alEditar || alEliminar ? (
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      <ProximoHito>
-                        <Button variant="ghost" size="icon-sm" disabled aria-label="Ver el grupo en el calendario">
-                          <CalendarDaysIcon aria-hidden="true" />
-                        </Button>
-                      </ProximoHito>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Ver el grupo ${grupo.nombre} en el calendario`}
+                        render={<Link to={rutaAlCalendario({ gruposIds: [grupo.id], cicloId: grupo.cicloId })} />}
+                      >
+                        <CalendarDaysIcon aria-hidden="true" />
+                      </Button>
                       {alEditar ? (
                         <Button variant="ghost" size="icon-sm" aria-label={`Editar el grupo ${grupo.nombre}`} onClick={() => alEditar(item)}>
                           <PencilIcon aria-hidden="true" />

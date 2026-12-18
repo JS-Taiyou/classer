@@ -1,6 +1,7 @@
 import { createHashRouter, Navigate } from "react-router"
 import { AppLayout } from "@/app/AppLayout"
 import { ConfiguracionPage } from "@/features/configuracion/ConfiguracionPage"
+import { CalendarioPage } from "@/features/calendario/CalendarioPage"
 import { CiclosPage } from "@/features/ciclos/CiclosPage"
 import { GrupoDetailPage } from "@/features/grupos/GrupoDetailPage"
 import { GrupoFormPage } from "@/features/grupos/GrupoFormPage"
@@ -28,13 +29,13 @@ export const router = createHashRouter([
       { path: "materias", Component: MateriasPage },
       { path: "materias/:id", Component: MateriaDetailPage },
       { path: "ciclos", Component: CiclosPage },
-      // Calendario y Búsqueda avanzada son hitos posteriores (H3–H4).
       { path: "grupos", Component: GruposPage },
       { path: "grupos/:id", Component: GrupoDetailPage },
       { path: "grupos/:id/editar", Component: GrupoFormPage },
       // El grupo nace en una sede, así que su alta cuelga de la ficha de la sede.
       { path: "sedes/:sedeId/grupos/nuevo", Component: GrupoFormPage },
-      { path: "calendario", Component: () => <PorHacerPage titulo="Calendario" /> },
+      { path: "calendario", Component: CalendarioPage },
+      // La Búsqueda avanzada es un hito posterior (H4).
       { path: "busqueda", Component: () => <PorHacerPage titulo="Búsqueda avanzada" /> },
       { path: "configuracion", Component: ConfiguracionPage },
       { path: "*", element: <Navigate to="/sedes" replace /> },

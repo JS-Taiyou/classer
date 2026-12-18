@@ -1,31 +1,24 @@
 import { useState } from "react"
 import { ArrowLeftIcon, BookOpenIcon, CalendarDaysIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
-import { CiclosService, cicloParaVerGrupos, etiquetaEstado, MateriasService } from "@/lib/api"
+import { CiclosService, cicloParaVerGrupos, MateriasService } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { agruparPor } from "@/lib/listas"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { ListaGrupos } from "@/components/ListaGrupos"
-import { ProximoHito } from "@/components/ProximoHito"
+import { SelectorDeCiclo } from "@/components/calendario/SelectorDeCiclo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import { MateriaFormDialog } from "@/features/materias/MateriaFormDialog"
 
-// VARIANTE_ESTADO es el aspecto de la insignia de cada estado del ciclo.
-const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
-  activo: "default",
-  programado: "secondary",
-  finalizado: "outline",
-}
-
-// MateriaDetailPage es la ficha de una materia: sus datos y sus grupos por
-// sede, ciclo por ciclo. El calendario llega en un hito posterior.
+// MateriaDetailPage es la ficha de una materia: sus datos, sus grupos por sede
+// ciclo por ciclo y el enlace a su calendario.
 export function MateriaDetailPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -76,8 +69,6 @@ export function MateriaDetailPage() {
 
   const cicloActual = ciclos.find((c) => c.ciclo.id === cicloId)
   const porSede = agruparPor(grupos.datos ?? [], (grupo) => grupo.sede)
-  // El nombre basta como etiqueta de cada opción: el estado se muestra junto a él.
-  const opcionesDeCiclo = ciclos.map((c) => ({ value: c.ciclo.id, label: c.ciclo.nombre }))
 
   const eliminar = async () => {
     await MateriasService.Eliminar(materia.id)
@@ -115,12 +106,10 @@ export function MateriaDetailPage() {
             <PencilIcon aria-hidden="true" />
             Editar
           </Button>
-          <ProximoHito>
-            <Button variant="outline" disabled>
-              <CalendarDaysIcon aria-hidden="true" />
-              Calendario
-            </Button>
-          </ProximoHito>
+          <Button variant="outline" render={<Link to={rutaAlCalendario({ materiaId: materia.id })} />}>
+            <CalendarDaysIcon aria-hidden="true" />
+            Calendario
+          </Button>
           <Button variant="destructive" onClick={() => setConfirmandoBorrado(true)}>
             <Trash2Icon aria-hidden="true" />
             Eliminar
@@ -147,21 +136,7 @@ export function MateriaDetailPage() {
             />
           ) : (
             <>
-              <Select items={opcionesDeCiclo} value={cicloId} onValueChange={(v) => setCicloElegido(v)}>
-                <SelectTrigger className="w-72 max-w-full" aria-label="Ciclo">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {ciclos.map((c) => (
-                      <SelectItem key={c.ciclo.id} value={c.ciclo.id}>
-                        {c.ciclo.nombre}
-                        <Badge variant={VARIANTE_ESTADO[c.estado] ?? "outline"}>{etiquetaEstado(c.estado)}</Badge>
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <SelectorDeCiclo ciclos={ciclos} valor={cicloId} alCambiar={setCicloElegido} className="w-72 max-w-full" />
 
               {grupos.error ? <AvisoError error={grupos.error} alReintentar={() => void grupos.recargar()} /> : null}
 

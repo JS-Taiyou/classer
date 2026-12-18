@@ -33,6 +33,16 @@ export interface BloqueEntrada {
 }
 
 /**
+ * CalendarioSemanal es lo que se dibuja: el ciclo, su estado y la semana. Sin
+ * ciclos dados de alta, el ciclo viene vacío.
+ */
+export interface CalendarioSemanal {
+    "ciclo": domain$0.Ciclo;
+    "estado": domain$0.EstadoCiclo;
+    "semana": scheduling$0.Semana;
+}
+
+/**
  * CicloConEstado es un ciclo con su situación respecto a la fecha de hoy.
  */
 export interface CicloConEstado {
@@ -136,6 +146,26 @@ export interface FichaDeProfesor {
     "carga": scheduling$0.CargaSemanal;
     "grupos": scheduling$0.ResumenDeGrupo[] | null;
     "colisiones": scheduling$0.Colision[] | null;
+}
+
+/**
+ * FiltroCalendario limita lo que muestra el calendario. Los campos vacíos no filtran.
+ */
+export interface FiltroCalendario {
+    /**
+     * CicloID es el ciclo que se muestra. Si se deja vacío, se elige uno (ver
+     * cicloDelCalendario).
+     */
+    "cicloId": string;
+    "sedeId": string;
+    "materiaId": string;
+    "profesorId": string;
+
+    /**
+     * GruposIDs deja solo esos grupos. Es como llega al calendario el resultado
+     * de una búsqueda.
+     */
+    "gruposIds": string[] | null;
 }
 
 /**

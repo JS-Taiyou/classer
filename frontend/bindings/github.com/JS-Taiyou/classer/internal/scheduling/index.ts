@@ -5,12 +5,16 @@ export type {
     AdvertenciaTraslado,
     BloqueExistente,
     CargaSemanal,
+    ClaseDelCalendario,
     ClaseEnColision,
     Colision,
     Conflicto,
     ExcesoHoras,
+    HorasDeProfesor,
     HorasPorMateria,
     ResumenDeGrupo,
     ResumenHoras,
-    Revision
+    Revision,
+    SedeDelCalendario,
+    Semana
 } from "./models.js";

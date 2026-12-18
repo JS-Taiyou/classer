@@ -329,11 +329,10 @@ obligatorios salvo los teléfonos, que admiten varios; todos se pueden buscar
 salvo los teléfonos.
 
 - Lista de tarjetas: nombre, **horas por semana** y las sedes donde imparte.
-- Al abrir: **calendario semanal coloreado por materia**, con la leyenda de
-  horas por materia, la lista de sus grupos y la edición. El calendario llega
-  en H3; desde H1 la ficha trae los datos del profesor, las horas por semana con
-  su desglose por materia, las sedes y sus grupos de los ciclos que no han
-  terminado, agrupados por ciclo.
+- Al abrir: sus datos, las horas por semana con su desglose por materia, las
+  sedes y sus grupos de los ciclos que no han terminado, agrupados por ciclo;
+  y su **calendario semanal coloreado por materia** (§11), con la leyenda de
+  horas por materia, un selector de ciclo y un botón **Ver en el calendario**.
 - Si tiene **colisiones sin resolver** (§7), la ficha lo dice arriba, en rojo,
   con cada choque y sus clases (§9.10).
 
@@ -345,8 +344,9 @@ salvo los teléfonos.
 ### 9.6 Grupos
 
 - Lista global con búsqueda y filtros rápidos (sede, materia, profesor, ciclo,
-  día). Botón **Ver calendario**. Por defecto muestra los grupos de los ciclos
-  que no han terminado; «Todos los ciclos» muestra también los anteriores.
+  día). Botón **Ver en calendario**: abre el calendario del ciclo elegido con
+  los grupos de la lista; por eso pide elegir un ciclo concreto. Cada grupo
+  lleva además su propio acceso al calendario.
 - Cada grupo abre su **ficha**: horario semanal en una tabla (día, horario con
   el descanso, modalidad, aula, duración) y sus datos, con enlaces a la sede,
   el ciclo, la materia y el profesor. Botones Editar, Ver calendario y
@@ -415,10 +415,10 @@ qué significa y un botón **Solucionar**.
 - El botón abre un modal con un listado de **profesores** en esa situación:
   cuántas tiene cada uno y una muestra de sus choques (día y hora en rojo,
   grupos, sedes y ciclos).
-- Cada profesor lleva directo a **su ficha**. Hasta que exista el calendario
-  (H3), la ficha muestra arriba, en rojo, cada colisión con sus clases, y cada
-  clase lleva a editar su grupo. Con el calendario, este pinta en rojo las dos
-  o más clases que compiten por el mismo horario (§11).
+- Cada profesor lleva directo a **su ficha**. Ahí la lista en rojo da cada
+  choque con sus clases, y cada clase lleva a editar su grupo; el calendario de
+  la ficha pinta en rojo las dos o más clases que compiten por el mismo
+  horario (§11).
 - El aviso se actualiza al cambiar de página y al guardar un ciclo o borrar un
   grupo; desaparece cuando se corrige la última colisión.
 - No aparece en fichas, formularios, ni en Configuración ni en Búsqueda
@@ -451,16 +451,33 @@ calendario**.
 **Un solo componente, reutilizable** en todos los casos:
 
 - Lunes a domingo. Los días sin clase se ven atenuados.
-- Color por materia, con la opción de colorear por profesor o por sede.
-- Cada bloque muestra grupo, profesor y sede o aula; el descanso se distingue
-  dentro del bloque.
+- Color por materia, con la opción de colorear por profesor o por sede. La
+  leyenda lleva, con su color, las horas de clase de cada materia, profesor o
+  sede. Una materia usa su propio color; profesores, sedes y materias sin color
+  reciben colores de una paleta fija, distintos entre sí dentro de cada
+  calendario. El rojo queda reservado para las colisiones.
+- Cada bloque muestra grupo, profesor y aula (o sede, si no tiene profesor);
+  el descanso se distingue dentro del bloque. Al pasar el puntero se ve el
+  detalle completo, y un clic abre la ficha del grupo.
 - Las clases de una **colisión sin resolver** (§7) se pintan claramente en
   **rojo**: las dos o más que compiten por el mismo horario se reconocen de
-  un vistazo.
-- Selector de ciclo (para ver el historial) y filtros compuestos.
+  un vistazo. Cuando el choque cruza dos ciclos y el calendario muestra uno
+  solo, la clase del otro ciclo se dibuja también, en rojo punteado y con su
+  ciclo en el detalle, para que se vean juntas. Esas clases añadidas no
+  cuentan en la leyenda de horas.
+- Selector de ciclo (para ver el historial) y filtros compuestos: sede,
+  materia y profesor. Los filtros viajan en la dirección (`#/calendario?sede=…`),
+  así que se pueden compartir y las demás páginas traen los suyos. Sin ciclo
+  en la dirección se muestra el que se toma por defecto; si se llega con unos
+  grupos concretos (de una búsqueda o de la ficha de un grupo), el ciclo en
+  que hay alguno de ellos.
+- La semana ocupa lo que queda de ventana y se desplaza por dentro; las horas
+  abarcan de las clases, con una de aire, y nunca menos de 7 a 21.
 
-Se llega a él desde el detalle del profesor, desde **Calendario** en la ficha de
-sede y de materia, desde Grupos y desde la Búsqueda avanzada.
+Se llega a él desde el detalle del profesor (que lo trae incrustado), desde
+**Calendario** en la ficha de sede y de materia y en la lista de sedes, desde
+la lista y la ficha de grupos y desde el formulario de un grupo ya guardado,
+y desde la Búsqueda avanzada (H4).
 
 ## 12. Hitos y criterios de aceptación
 
@@ -522,14 +539,29 @@ Además de lo previsto:
   y queda el aviso en todas las vistas generales, con el listado de profesores
   y las clases en rojo en la ficha de cada uno.
 
-### H3 — Calendarios
+### H3 — Calendarios ✓ hecho
 
 - Componente de §11 y sus entradas desde profesor, sede y materia.
 - En el calendario del profesor, las clases de una colisión sin resolver se
-  pintan en rojo (§11); sustituye a la lista en rojo de la ficha.
+  pintan en rojo (§11), junto con la clase del otro ciclo con que se pisan.
 - Aceptación: el calendario del profesor colorea por materia y suma bien las
   horas; el de una sede y el de una materia muestran sus grupos en 7 días; con
   colisiones sin resolver, las clases que compiten se distinguen en rojo.
+
+Además de lo previsto:
+
+- Se colorea también por profesor y por sede, con las horas de cada uno en la
+  leyenda.
+- La semana del calendario general llena la ventana y se desplaza por dentro,
+  con el encabezado de días y el callejón de horas fijos.
+- El calendario llega con filtros en la dirección y con «Quitar filtros».
+- La lista en rojo de la ficha del profesor se queda: es lo que lleva directo
+  a editar cada grupo, que es donde se corrige un choque.
+- La vista previa del editor de horario comparte con el calendario cómo se
+  acomodan las clases que se pisan.
+- Las materias sin color y las sedes y profesores reciben colores de una
+  paleta, distintos dentro de cada calendario; el rojo se reserva para las
+  colisiones y la materia de demostración que lo usaba cambió de color.
 
 ### H4 — Búsqueda avanzada
 

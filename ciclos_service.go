@@ -174,14 +174,7 @@ func revisarColisionesDeCiclo(ctx context.Context, st *store.Store, nuevo domain
 		return err
 	}
 	// Un ciclo sin grupos con profesor no puede dejar nada pisándose.
-	ids := make([]string, 0, len(delCiclo))
-	vistos := map[string]bool{}
-	for _, grupo := range delCiclo {
-		if id := grupo.Grupo.ProfesorID; id != nil && *id != "" && !vistos[*id] {
-			vistos[*id] = true
-			ids = append(ids, *id)
-		}
-	}
+	ids := idsDeProfesores(delCiclo)
 	if len(ids) == 0 {
 		return nil
 	}

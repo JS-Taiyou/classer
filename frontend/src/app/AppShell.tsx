@@ -107,7 +107,9 @@ export function AppShell() {
             </Tooltip>
           ) : null}
         </header>
-        <main className="flex flex-1 flex-col overflow-auto p-6">
+        {/* El área de contenido mide lo que queda de la ventana: así una página
+            puede dejar que una tabla o un calendario se desplace por dentro. */}
+        <main className="flex h-[calc(100svh-3rem)] flex-col overflow-auto p-6">
           <AvisoColisiones />
           <Outlet />
         </main>

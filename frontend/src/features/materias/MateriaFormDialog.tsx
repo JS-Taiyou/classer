@@ -191,7 +191,7 @@ export function MateriaFormDialog({ materia, alCerrar, alGuardar }: MateriaFormD
               ) : null}
             </div>
             <FieldDescription>
-              Es el color de sus grupos en el calendario. Puedes escribirlo como hexadecimal o dejarlo vacío.
+              Es el color de sus grupos en el calendario. Puedes escribirlo como hexadecimal o dejarlo vacío. Mejor no uses el rojo: el calendario lo reserva para las clases en colisión.
             </FieldDescription>
             {errores.color ? <FieldError>{errores.color}</FieldError> : null}
           </Field>

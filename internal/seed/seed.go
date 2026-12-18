@@ -104,7 +104,7 @@ func Datos(hoy domain.Date) store.Datos {
 	intermedio := materia("Inglés Intermedio", "II-201", "#7c3aed")
 	frances := materia("Francés A1", "FR-101", "#059669")
 	conversacion := materia("Conversación", "CO-201", "#d97706")
-	toefl := materia("Preparación TOEFL", "TOE-101", "#dc2626")
+	toefl := materia("Preparación TOEFL", "TOE-101", "#0d9488")
 
 	// --- Ciclos ------------------------------------------------------------
 	ciclo := func(nombre string, duracion domain.DuracionCiclo, desde, hasta int) domain.Ciclo {

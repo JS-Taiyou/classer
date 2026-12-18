@@ -94,19 +94,19 @@ export enum DuracionCiclo {
      */
     $zero = "",
 
-    CicloMensual = "mensual",
-    CicloBimestral = "bimestral",
-    CicloTrimestral = "trimestral",
-    CicloCuatrimestral = "cuatrimestral",
-    CicloSemestral = "semestral",
-    CicloAnual = "anual",
-
     /**
      * Valores iniciales y límites de los ajustes globales.
      *
      * DefaultDuracionCiclo es la duración que se propone al crear un ciclo.
      */
     DefaultDuracionCiclo = "mensual",
+
+    CicloMensual = "mensual",
+    CicloBimestral = "bimestral",
+    CicloTrimestral = "trimestral",
+    CicloCuatrimestral = "cuatrimestral",
+    CicloSemestral = "semestral",
+    CicloAnual = "anual",
 };
 
 /**

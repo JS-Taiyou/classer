@@ -27,13 +27,18 @@ completa está en [`docs/SPEC.md`](docs/SPEC.md), con el plan por hitos.
   deja clases del mismo profesor pisándose. Si sabes que lo arreglarás
   después, lo aceptas con un check y Classer te lo recuerda con un aviso en
   todos los listados, con el listado de profesores afectados y sus clases en
-  rojo en la ficha de cada uno.
+  rojo en la ficha de cada uno y en el calendario.
+- **Calendario semanal:** lunes a domingo, de un ciclo, coloreado por materia,
+  profesor o sede, con la leyenda de horas de cada uno. Se acota por sede,
+  materia y profesor, se llega a él desde las fichas de profesor, sede, materia
+  y grupo, y las clases que se pisan se ven en rojo, cada una al lado de la
+  clase con que compite.
 - **Exporte a Excel** de cada ciclo: una hoja por sede con sus grupos y una con
   todos los profesores y sus horas.
 - **Ajustes globales:** duración de ciclo por defecto, máximo de horas por
   profesor por semana y margen entre sedes.
 
-Todavía no está construido: el calendario semanal y la búsqueda avanzada.
+Todavía no está construido: la búsqueda avanzada.
 
 ## Stack
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { PlusIcon } from "lucide-react"
-import { useNavigate } from "react-router"
+import { CalendarDaysIcon, PlusIcon } from "lucide-react"
+import { Link, useNavigate } from "react-router"
 import {
   CiclosService,
   etiquetaEstado,
@@ -10,6 +10,7 @@ import {
   SedesService,
   type GrupoEnLista,
 } from "@/lib/api"
+import { rutaAlCalendario } from "@/lib/calendario"
 import { DIAS, nombreDia } from "@/lib/horario"
 import { avisarCambioDeHorario } from "@/lib/eventos"
 import { enPlural } from "@/lib/listas"
@@ -19,6 +20,7 @@ import { Buscador } from "@/components/Buscador"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { FiltroSelect } from "@/components/FiltroSelect"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import { TablaGrupos } from "@/features/grupos/TablaGrupos"
@@ -72,6 +74,7 @@ export function GruposPage() {
   const grupos = datos ?? []
   const hayFiltros =
     textoAplicado !== "" || sedeId !== "" || materiaId !== "" || profesorId !== "" || ciclo !== VIGENTES || dia !== ""
+  const sinCicloConcreto = ciclo === VIGENTES || ciclo === TODOS
 
   const confirmarBorrado = async () => {
     if (!aEliminar) return
@@ -93,7 +96,19 @@ export function GruposPage() {
               : "Los grupos se abren desde la ficha de cada sede."}
           </p>
         </div>
-        <Buscador valor={texto} alCambiar={setTexto} placeholder="Buscar grupos…" className="w-72" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Buscador valor={texto} alCambiar={setTexto} placeholder="Buscar grupos…" className="w-72" />
+          {/* El calendario es de un ciclo: hace falta elegir uno concreto. */}
+          <Button
+            variant="outline"
+            disabled={sinCicloConcreto || grupos.length === 0}
+            title={sinCicloConcreto ? "Elige un ciclo concreto para ver los grupos en el calendario" : undefined}
+            render={<Link to={rutaAlCalendario({ cicloId: sinCicloConcreto ? undefined : ciclo, gruposIds: grupos.map((g) => g.resumen.id) })} />}
+          >
+            <CalendarDaysIcon aria-hidden="true" />
+            Ver en calendario
+          </Button>
+        </div>
       </header>
 
       <div className="flex flex-wrap gap-3">
