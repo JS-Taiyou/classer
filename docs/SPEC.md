@@ -1,0 +1,537 @@
+# Especificación de Classer
+
+Aplicación de escritorio que asiste en la asignación de horarios de profesores.
+
+- **Estado:** andamiaje construido; Sedes y Aulas funcionales; configuración
+  global, consulta de ciclos y exporte a Excel; datos de demostración.
+- **Última actualización:** 2026-12-18.
+
+Este documento es la fuente de verdad de *qué* debe hacer Classer. *Cómo* está
+construido y qué reglas respetar al cambiarlo está en [`AGENTS.md`](../AGENTS.md).
+
+---
+
+## 1. Objetivo
+
+Classer ayuda a una institución con varias sedes a abrir grupos, asignarles
+profesor y horario, y **evitar que un profesor quede en dos lugares a la vez**.
+Respeta un **máximo de horas** por profesor y avisa cuando le quedan clases en
+sedes distintas a horas demasiado seguidas. Mantiene el historial: los grupos
+pertenecen a ciclos, y los ciclos pasados se conservan. Cada ciclo se puede
+llevar a **Excel**.
+
+Fuera del alcance de la versión 1 (ver §13): varios profesores por grupo,
+grupos de varias materias, feriados, sugerencias automáticas de horario.
+
+## 2. Glosario
+
+| Término | Significado |
+|---|---|
+| **Sede** | Campus o punto físico. Agrupa aulas y grupos. |
+| **Aula** | Espacio físico de una sede. |
+| **Profesor** | Quien imparte grupos. Puede dar clase en varias sedes. |
+| **Materia** | Lo que se enseña. Da color a los grupos en el calendario. |
+| **Ciclo** | Periodo con fecha de inicio y de fin en que se imparte un grupo. Es global: aplica a todas las sedes. |
+| **Grupo** | Alumnos de una materia con un profesor y un horario, dentro de un ciclo y de una sede. |
+| **Bloque** | Una reunión semanal de un grupo: un día, una hora de inicio, una duración y, opcionalmente, un descanso. |
+| **Tramo ocupado** | Tiempo total que reserva un bloque, descanso incluido. |
+| **Ajustes globales** | Reglas de toda la institución: duración de ciclo por defecto, máximo de horas por profesor y margen entre sedes. |
+
+## 3. Decisiones tomadas
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Escritorio | Wails v3.1.0, template `react` | Estable desde oct-2026. Un binario por plataforma, con la interfaz en webview. |
+| Interfaz | React 19, TypeScript, Vite 8, Tailwind 4 | Lo que exige la base de componentes elegida. |
+| Componentes | shadcn/ui, base `ui-sdk` | Pedido explícito. Los componentes viven en el repo y son legibles para agentes. |
+| Base de datos | PostgreSQL, con capa portable | En producción será una instancia Neon. El código evita SQL de un solo dialecto para poder sumar SQLite después. |
+| Acceso a datos | GORM + gormigrate | Soporta ambos dialectos con un solo código; filtros dinámicos sencillos. |
+| Nombres | Español en el dominio, inglés en lo técnico | 1:1 con este documento y con la interfaz. |
+| Rutas | Hash (`#/sedes`) | Robustas con el esquema propio de la ventana. |
+| Gestor de paquetes | npm | Valor por defecto del Taskfile de Wails. |
+| Ciclos | **Globales**, no por sede | El calendario académico es de toda la institución. Un mismo ciclo vale en todas las sedes. |
+| Máximo de horas | Global y configurable; **bloquea** guardar | Se pidió un tope. Al ser global, un solo ajuste sirve para todos; se cambia en Configuración. |
+| Traslado entre sedes | No se descuenta tiempo; **solo avisa** y pide confirmar | Un profesor puede dar 10:00–12:00 en una sede y 12:00–13:00 en otra: es válido, pero conviene que el usuario lo sepa. |
+| Exporte | Excel (`.xlsx`), desde la lista de ciclos | Formato pedido por el usuario para compartir e imprimir. |
+| Datos de demostración | Seed con fechas relativas a hoy | Siempre hay un ciclo activo, uno por empezar y uno terminado, cualquier día que se cargue. |
+
+**Consejo aplicado (duración por defecto del ciclo):** es un **ajuste global**.
+Al ser los ciclos globales, una duración por sede no tendría sentido: un ciclo
+tiene una sola duración. Se propone al crear un ciclo y cada ciclo puede usar
+otra.
+
+## 4. Modelo de datos
+
+### 4.1 Tablas
+
+| Tabla | Columnas | Integridad |
+|---|---|---|
+| `configuracion` | `duracion_ciclo_por_defecto`, `maximo_horas_profesor`, `margen_entre_sedes_min` | Una sola fila (`id = "global"`), creada por la migración; CHECKs de rangos |
+| `sedes` | `nombre`, `direccion` | `nombre` único |
+| `aulas` | `sede_id`, `nombre`, `capacidad`, `notas` | FK a `sedes`; `nombre` único por sede |
+| `profesores` | `nombres`, `apellidos`, `rfc`, `email`, `telefonos` | `rfc` y `email` únicos |
+| `materias` | `nombre`, `codigo`, `descripcion`, `color` | `nombre` y `codigo` únicos |
+| `ciclos` | `nombre`, `duracion`, `fecha_inicio`, `fecha_fin` | `nombre` único; fin ≥ inicio |
+| `grupos` | `sede_id`, `ciclo_id`, `materia_id`, `profesor_id`, `nombre`, `notas` | FKs; `nombre` único por ciclo y sede; `profesor_id` admite nulo |
+| `bloques_horario` | `grupo_id`, `dia_semana`, `inicio_min`, `duracion_min`, `descanso_min`, `descanso_en_min`, `modalidad`, `aula_id` | FKs; CHECKs de §5 |
+
+Además: `id` (UUID v7 en texto), `created_at` y `updated_at` en todas.
+
+Reglas que no son claves foráneas y se comprueban en la aplicación:
+
+- `nombre` de sede, materia y aula es único sin distinguir mayúsculas.
+- El `rfc` del profesor se guarda en mayúsculas y el `email` en minúsculas, así
+  la unicidad no depende de cómo se escriban.
+- Los teléfonos se guardan como una lista JSON en una columna de texto: puede
+  haber cuantos haga falta, o ninguno.
+
+### 4.2 Campos del profesor
+
+| Campo | Obligatorio | Se busca | Regla |
+|---|---|---|---|
+| Nombres | Sí | Sí | |
+| Apellidos | Sí | Sí | |
+| RFC | Sí | Sí | 12 o 13 caracteres: 3 o 4 letras, 6 dígitos y 3 letras o dígitos |
+| Email | Sí | Sí | Tiene que ser una dirección de correo |
+| Teléfonos | No | **No** | Cuantos haga falta; los renglones en blanco se descartan |
+
+### 4.4 Tipos portables
+
+| Concepto | Representación |
+|---|---|
+| Fecha | `domain.Date`, texto `AAAA-MM-DD` |
+| Hora | Entero: minutos desde medianoche (0–1439) |
+| Día de la semana | Entero ISO: 1 = lunes … 7 = domingo |
+| Enum | Texto (`mensual`, `aula`, …) |
+
+### 4.5 Por qué la modalidad está en el bloque
+
+Un grupo puede dar clase en aula un día y a distancia otro. Como `modalidad` y
+`aula_id` viven en `bloques_horario`, los **grupos mixtos no necesitan ninguna
+migración**: solo falta exponerlos en la interfaz.
+
+## 5. Reglas de horarios
+
+Un bloque se define con: día, hora de inicio, duración de clase, y
+opcionalmente duración del descanso y en qué minuto de clase se toma.
+
+1. **El descanso no cuenta como hora de clase.** Una clase de 1.5 h con 30 min
+   de descanso ocupa **2 h** en total.
+2. **Fin del bloque** = inicio + duración + descanso.
+3. **Regla de los 15 minutos:** el descanso se toma al menos 15 minutos de
+   clase después de empezar y deja al menos 15 minutos de clase después.
+4. Sin descanso no hay posición que indicar.
+5. **Ningún bloque cruza la medianoche.**
+6. Un bloque dura entre 15 minutos y 12 horas.
+7. Un bloque a distancia no tiene aula. Un bloque en aula puede dejarla "por
+   asignar".
+8. Un grupo puede tener **varios bloques el mismo día** (mañana y tarde, por ejemplo).
+9. El horario se repite **cada semana del ciclo**.
+
+Cronología de un bloque con descanso:
+
+```text
+clase            descanso            clase
+|───────────────|─────────|──────────────────|
+inicio      inicio + en      + descanso       fin
+```
+
+Estas reglas están en `scheduling.ValidarBloque` y, como última línea de
+defensa, en restricciones `CHECK` de la base de datos.
+
+### 5.1 Editor de horario (diseño de interacción)
+
+Es el punto donde el usuario describe el horario de un grupo. Un mismo control
+tiene que servir tanto para "1 h de lunes a viernes" como para "5 h los sábados,
+1 h los lunes y 2 h los miércoles, con almuerzo solo el sábado".
+
+```text
+Periodicidad   [ Lun–Vie ] [ Lun–Sáb ] [ Sáb ] [ Personalizado ]
+               (activa y desactiva días)
+
+[x] Duración distinta por día      ← apagado: un solo juego de controles
+                                      para todos los días
+                                 encendido: cada día tiene su propia fila
+
+┌ Lunes ──────────────────────────────────────────────────────────────┐
+│ Inicio [ 7:00 ]  Duración ●━━━━━━━━━━○━━━━  5 h   (30 min – 10 h)  │
+│ Descanso ( ●)  ●━━━━━○━━━━━━━━  30 min   (5 – 120 min)             │
+│ Tomado a los ●━━━━━━━○━━━━━━━━  2 h 30 de clase                   │
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░▓▓▓▓▓▓▓▓▓▓▓▓▓  7:00 – 8:30 clase · 8:30 – 9:00  │
+│                                  descanso · 9:00 – 10:30 clase     │
+│ [Aplicar a todos los días]                       5 h clase + 30 min │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+- **Duración:** deslizador de 30 min a 10 h en pasos de 15 min, con accesos
+  rápidos (1 h, 1.5 h, 2 h, 3 h, 4 h, 6 h).
+- **Descanso:** interruptor + duración de 5 a 120 min.
+- **Posición del descanso:** deslizador en "minutos de clase transcurridos",
+  entre 15 y (duración − descanso − 15). Se propone la mitad de la clase.
+- **Aplicar a todos los días** copia la fila a los demás días activos.
+- **Modalidad y aula:** global para el grupo, o por día.
+- **Vista previa semanal** bajo el editor, con las clases que el profesor ya
+  tiene y las colisiones en rojo.
+
+## 6. Ciclos
+
+- Los ciclos son **globales**: no pertenecen a ninguna sede. Un mismo ciclo
+  aplica a todas.
+- Duraciones: mensual, bimestral, trimestral, cuatrimestral, semestral, anual.
+- Al crear un ciclo, la duración por defecto es el ajuste global (ver §9.8) y
+  se puede cambiar. `fecha_fin` se propone (mismo día, N meses después, menos un
+  día) y se puede corregir.
+- **Estado** (derivado, no se guarda): programado, activo o finalizado.
+- Varios ciclos pueden solaparse (un curso intensivo dentro de un semestre, por
+  ejemplo).
+
+### 6.1 Ciclo preseleccionado al abrir grupo
+
+1. El ciclo **activo** con el inicio más reciente.
+2. Si no hay, el **próximo** en empezar.
+3. Si no hay ninguno, el selector es obligatorio.
+
+Siempre se puede cambiar.
+
+## 7. Conflictos
+
+**De profesor — bloquea guardar.**
+
+Dos bloques chocan si caen el **mismo día de la semana** y sus **tramos
+ocupados se solapan**. El tramo ocupado incluye el descanso: durante el
+descanso el profesor sigue reservado. Dos bloques seguidos (uno termina cuando
+empieza el otro) **no** chocan.
+
+Solo se comparan grupos cuyos **ciclos se solapan en fechas**. Un grupo del
+ciclo de septiembre y otro del ciclo de enero pueden usar la misma hora.
+
+Se comparan los grupos del profesor en **todas las sedes**.
+
+También se detecta un choque **entre bloques del mismo grupo**.
+
+**De aula — solo advierte.** Misma regla, por aula.
+
+**Máximo de horas — bloquea guardar.** Si al abrir o mover un grupo el profesor
+queda, alguna semana del ciclo, por encima del máximo de horas (ajuste global,
+ver §9.8), no se puede guardar. El cálculo es el de §8.
+
+**Clases en sedes distintas muy seguidas — avisa y pide confirmar.** Dos clases
+del mismo profesor, el mismo día, en sedes distintas, con menos minutos libres
+entre una y otra que el **margen entre sedes** (ajuste global, 30 min por
+defecto). Por ejemplo: de 10:00 a 12:00 en una sede y de 12:00 a 13:00 en otra.
+No se descuenta tiempo de traslado de ningún sitio: el usuario decide si
+continúa. Dos clases que ya se pisan no generan este aviso (son un conflicto).
+
+**Quién manda:** el backend valida al guardar y es la autoridad. La interfaz
+avisa en vivo mientras se edita.
+
+### 7.1 Mensaje de colisión
+
+Junto al día afectado:
+
+> ⚠ Este profesor no es compatible con este horario porque ya tiene asignada
+> la clase `Matemáticas I – G1`
+
+El icono abre un popover con el **día y la hora en rojo**, y la materia y la
+sede:
+
+```text
+Miércoles 7:00 – 9:00
+Matemáticas I · Sede Norte
+```
+
+## 8. Horas por semana
+
+- Son **horas de clase**, sin descansos.
+- Se suman los grupos del profesor en los ciclos **activos hoy**, en todas sus
+  sedes.
+- Cada semana solo cuentan los ciclos que la contienen. Dos ciclos cortos que
+  conviven con uno largo **no se suman entre sí** si nunca coinciden en el
+  calendario: en enero pesa lo de enero, en marzo lo de marzo.
+- Para el máximo de horas se revisa **cada semana del ciclo** del grupo que se
+  guarda, no solo la de hoy: un grupo de todo el semestre no puede colarse por
+  empezar en una semana tranquila.
+- Si no hay ningún ciclo activo, se muestran las del último ciclo, atenuadas.
+
+## 9. Vistas
+
+### 9.1 Marco
+
+Barra lateral: Sedes, Profesores, Materias, **Ciclos**, Grupos, Calendario,
+Búsqueda avanzada y **Configuración**. Encabezado con el estado de la base de
+datos.
+
+### 9.2 Sedes
+
+- Lista con búsqueda, alta, edición y borrado.
+- Cada sede abre su **ficha**, con los botones **Abrir grupo** y **Calendario**
+  y las pestañas **Aulas** y **Grupos**. Los ciclos no están aquí porque son
+  globales (ver §9.7).
+- **Abrir grupo vive aquí**, porque los grupos dependen de la sede.
+- No se puede borrar una sede con aulas o grupos: se explica qué lo impide.
+
+### 9.3 Abrir grupo
+
+1. **Datos:** materia, profesor, nombre del grupo (sugerido `Materia – G n`) y
+   el ciclo.
+2. El ciclo aparece **en gris** con el preseleccionado. Una **palomita** lo
+   convierte en un selector; junto a él, un botón **Nuevo ciclo** por si ninguno
+   sirve.
+3. **Horario:** el editor de §5.1, con la vista previa y las colisiones.
+4. **Aula:** global o por día.
+
+Guardar queda deshabilitado mientras haya una colisión de profesor.
+
+### 9.4 Profesores
+
+Campos: **Nombres, Apellidos, RFC, email y Teléfonos** (ver §4.2). Todos son
+obligatorios salvo los teléfonos, que admiten varios; todos se pueden buscar
+salvo los teléfonos.
+
+- Lista de tarjetas: nombre, **horas por semana** y las sedes donde imparte.
+- Al abrir: **calendario semanal coloreado por materia**, con la leyenda de
+  horas por materia, la lista de sus grupos y la edición.
+
+### 9.5 Materias
+
+- Lista con búsqueda. Cada materia abre sus grupos por sede y un botón
+  **Calendario**.
+
+### 9.6 Grupos
+
+- Lista global con búsqueda y filtros rápidos (sede, materia, profesor, ciclo,
+  día). Botón **Ver calendario**.
+
+### 9.7 Ciclos
+
+Son globales: una sola lista para toda la institución.
+
+- Lista con el estado visible (programado, activo o finalizado), del más
+  reciente al más antiguo. Si hay varios activos, se señala cuál se toma por
+  defecto al abrir un grupo.
+- Alta, edición y borrado.
+- **Exportar a Excel** en cada fila (ver §9.9).
+
+### 9.8 Configuración
+
+Ajustes globales, para toda la institución:
+
+| Ajuste | Por defecto | Efecto |
+|---|---|---|
+| Duración de ciclo por defecto | Mensual | La que se propone al crear un ciclo |
+| Máximo de horas por semana | 30 | Tope de horas de clase por profesor, sumando todas sus sedes. Bloquea guardar (ver §7) |
+| Margen entre sedes | 30 min | Menos minutos libres que esto entre dos clases en sedes distintas provoca el aviso. Con 0 se apaga |
+
+### 9.9 Exportar un ciclo a Excel
+
+Desde la lista de ciclos. En la aplicación de escritorio se guarda con el
+diálogo del sistema, proponiendo `Classer - <ciclo>.xlsx`.
+
+El libro tiene **una hoja por sede** y una última hoja de **Profesores**:
+
+- **Hoja de sede:** un grupo por fila, con `Grupo`, `Materia`, `Profesor` y una
+  columna por día de lunes a domingo. Cada celda trae el horario (`10:00–12:00`)
+  y, debajo, el aula (o "A distancia") y el descanso si lo hay. Un grupo con dos
+  reuniones el mismo día las muestra las dos. La última columna son las horas
+  de clase por semana, y al pie va el total de la sede. Se ordena por materia y
+  luego por grupo.
+- **Hoja de Profesores:** todos los profesores, con correo, teléfonos, las sedes
+  y los grupos que tienen en ese ciclo y sus **horas de clase por semana**. Los
+  que no tienen grupos aparecen con 0.
+
+Los descansos no cuentan como horas de clase, igual que en el resto de la app.
+El RFC no se exporta: es un dato fiscal que no hace falta para repartir
+horarios.
+
+## 10. Búsqueda
+
+**De entidad.** Dentro de cada lista, al escribir. No distingue mayúsculas ni
+acentos.
+
+**Avanzada.** Una página con un constructor de filtros combinables (Y), según
+qué se busca:
+
+| Se busca | Filtros |
+|---|---|
+| Profesores | sede, materia, día, ciclo, aula, horas por semana (mín–máx) |
+| Sedes | materia, profesor, día, ciclo |
+| Materias | sede, profesor, día, ciclo |
+| Grupos | sede, materia, profesor, ciclo, día, modalidad, aula, hora de inicio, horas por semana |
+| Aulas | sede, día, ciclo |
+
+Ejemplos que deben poder responderse: "profesores que dan clase en Sede Norte",
+"sedes donde se imparte Matemáticas I", "grupos con clase los lunes".
+
+Los resultados van en tabla y, cuando son grupos, pueden verse **en el
+calendario**.
+
+## 11. Calendario semanal
+
+**Un solo componente, reutilizable** en todos los casos:
+
+- Lunes a domingo. Los días sin clase se ven atenuados.
+- Color por materia, con la opción de colorear por profesor o por sede.
+- Cada bloque muestra grupo, profesor y sede o aula; el descanso se distingue
+  dentro del bloque.
+- Selector de ciclo (para ver el historial) y filtros compuestos.
+
+Se llega a él desde el detalle del profesor, desde **Calendario** en la ficha de
+sede y de materia, desde Grupos y desde la Búsqueda avanzada.
+
+## 12. Hitos y criterios de aceptación
+
+### H0 — Cimientos ✓ hecho
+
+- Proyecto Wails con React 19, Tailwind 4 y shadcn/ui sobre `ui-sdk`.
+- Esquema completo de las ocho tablas, migrado, con claves foráneas y CHECK.
+- Lógica de horarios con tests: regla de los 15 minutos, descanso fuera de la
+  hora de clase, solapes (incluido el descanso), horas semanales por semana
+  real, máximo de horas, aviso de traslado entre sedes, estado de ciclo, ciclo
+  por defecto.
+- Marco de la aplicación y pantalla de conexión.
+- **Sedes y Aulas**: alta, edición, borrado, búsqueda y bloqueo de borrado en uso.
+- **Configuración global**: duración de ciclo por defecto, máximo de horas y
+  margen entre sedes.
+- **Ciclos**: lista con estado y **exporte a Excel** (hoja por sede y hoja de
+  profesores con horas).
+- **Datos de demostración** (seed) con autocomprobación.
+
+### H1 — Profesores, Materias y Ciclos
+
+- CRUD de las tres entidades. Profesores con los campos de §4.2.
+- Profesores muestra horas por semana y sedes.
+- Alta de ciclos, con estado y fecha de fin propuesta.
+- Aceptación: cada entidad se crea, edita, busca y borra; un profesor sin
+  grupos se puede borrar y uno con grupos no; el RFC y el correo no se repiten.
+
+### H2 — Abrir grupo y editor de horario
+
+- Formulario de §9.3, con el ciclo en gris y la palomita.
+- Editor de §5.1: duración distinta por día, descansos distintos y posición.
+- Detección de conflictos en vivo y mensaje de §7.1.
+- Máximo de horas (bloquea) y aviso de traslado entre sedes (pide confirmar).
+  La lógica ya existe y está probada; falta conectarla al guardar.
+- Aceptación: **no** se puede guardar un grupo que pise a otra clase del
+  profesor; se puede con un hueco entre clases; el mensaje nombra al grupo, la
+  materia y la sede; el mismo horario sí se acepta en un ciclo que no se solapa;
+  un grupo que deje al profesor por encima de su máximo no se guarda; dos
+  clases pegadas en sedes distintas avisan y, al confirmar, sí se guardan.
+
+### H3 — Calendarios
+
+- Componente de §11 y sus entradas desde profesor, sede y materia.
+- Aceptación: el calendario del profesor colorea por materia y suma bien las
+  horas; el de una sede y el de una materia muestran sus grupos en 7 días.
+
+### H4 — Búsqueda avanzada
+
+- Constructor de filtros de §10 y "ver en calendario".
+- Aceptación: los tres ejemplos de §10 devuelven lo esperado.
+
+## 13. Roadmap posterior
+
+En orden sugerido:
+
+1. Clonar los grupos de un ciclo al siguiente.
+2. Plantillas de horario por materia, para abrir grupos más rápido.
+3. Exponer grupos mixtos en la interfaz (los datos ya lo permiten).
+4. Varias materias por grupo (migrar `materia_id` a `grupos_materias`).
+5. Varios profesores por grupo.
+6. Feriados y excepciones puntuales.
+7. Periodicidad quincenal.
+8. Disponibilidad del profesor y un máximo de horas distinto por profesor (hoy
+   el máximo es global).
+9. Capacidad del grupo contra capacidad del aula.
+10. Sugerencias automáticas de horario.
+11. Más reportes: exportar a CSV, y otros formatos además del Excel por ciclo.
+12. Archivar en vez de borrar.
+13. Modo SQLite embebido, para usar Classer sin servidor.
+14. Conexión cifrada del DSN en el llavero del sistema.
+
+## 14. Despliegue
+
+### Base de datos
+
+- **Desarrollo y tests:** PostgreSQL 18 local.
+- **Producción:** una instancia **Neon**. La aplicación crea el esquema al
+  conectarse por primera vez.
+- El usuario pega la cadena de conexión en la pantalla de conexión:
+  `postgres://usuario:contraseña@servidor:5432/basedatos?sslmode=require`.
+- La cadena se guarda en un archivo local, solo legible por el usuario:
+  `%APPDATA%\classer\config.json` en Windows,
+  `~/Library/Application Support/classer/config.json` en macOS.
+
+### Datos de demostración
+
+`go run ./cmd/seed` (o `wails3 task seed`) carga una institución ficticia en la
+base que tenga configurada Classer: tres sedes, seis aulas, siete profesores,
+cinco materias, cinco ciclos, veinte grupos y sus bloques.
+
+- **Las fechas son relativas a hoy**: siempre hay un ciclo activo que se toma
+  por defecto, otro activo anterior, un semestre en curso, uno por empezar y uno
+  terminado.
+- Ejercita cada regla: un profesor en dos sedes, un grupo mixto, clases con
+  descanso, duraciones distintas por día, dos reuniones en un día, un profesor
+  justo en su máximo de horas, dos casos de clases pegadas en sedes distintas y
+  un grupo sin profesor.
+- **Se comprueba solo antes de escribir**, con las mismas reglas que aplicará
+  la aplicación. Si alguna cambia y el seed deja de ser válido, no se carga.
+- No sobrescribe: si la base ya tiene datos, hay que añadir `-reemplazar`.
+- Los ajustes globales no los toca.
+- Todos los datos son inventados: correos en `example.com` y teléfonos que
+  empiezan por 0000.
+
+### macOS
+
+El usuario final trabaja en macOS.
+
+- **Compilar en el Mac** es el camino normal. Requiere Go, Node y las Command
+  Line Tools de Xcode. `wails3 task build` da el binario,
+  `wails3 task darwin:package` el `.app` y `wails3 task darwin:package:dmg` el `.dmg`.
+- **Compilar desde Windows es posible pero experimental:** con el backend sin
+  CGO (`-tags purego`) o con el contenedor de compilación cruzada. El resultado
+  no se puede probar desde Windows.
+- **Recomendado para distribuir:** compilar en macOS o con GitHub Actions
+  (`macos-latest`, gratis para repos públicos) en cada tag.
+- Una app sin firmar activa Gatekeeper: el usuario tiene que aprobarla en
+  Ajustes del Sistema. Para evitarlo hace falta firmar y notarizar con una
+  cuenta de Apple Developer.
+
+> La compilación para macOS **no se ha verificado**: se desarrolló y probó en Windows.
+
+## 15. Posibilidad a revisitar: PowerSync
+
+Se planteó usar **PowerSync** con Neon. **Nada decidido.** Queda anotado para
+revisitarlo cuando termine el prototipo.
+
+**Qué es:** un motor de sincronización que mantiene una réplica SQLite local
+sincronizada con una base Postgres. Daría a Classer lectura instantánea y
+funcionamiento sin conexión, con Neon como fuente.
+
+**Por qué podría interesar:** la base está en la nube y el usuario está en otra
+red; cada pantalla hace consultas que viajan.
+
+**Qué implicaría** (a confirmar):
+
+- Los SDK de cliente documentados son para JS/web, Flutter, Kotlin, Swift,
+  React Native y .NET. No figura un SDK Go: habría que mover el acceso a datos
+  al lado web, o pasar por un servicio intermedio.
+- Cambia la arquitectura actual, donde Go es el dueño de los datos y de las
+  reglas (conflictos, validaciones).
+- Es un servicio adicional, con su costo y su modelo de permisos.
+- Hay que confirmar la integración con Neon y si encaja con una app de
+  escritorio de un solo usuario por equipo.
+
+**Cómo decidirlo:** medir con el prototipo terminado la latencia percibida
+contra Neon. Si las pantallas se sienten lentas, vale la pena una prueba de
+concepto; si no, no.
+
+## 16. Preguntas abiertas
+
+1. ¿Colisión de **aula** debe bloquear, o solo advertir como está hoy decidido?
+2. ¿Es necesario distinguir tipos de aula (laboratorio, taller)?
+3. ¿Habrá varios usuarios escribiendo a la vez contra el mismo Neon?
+
+Ya resueltas (2026-12-18): el máximo de horas existe, es global y bloquea (§7);
+el tiempo de traslado no se descuenta, solo se avisa (§7); los ciclos son
+globales (§6).

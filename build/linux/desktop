@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Classer
+Comment=Asistencia en la asignación de horarios de profesores
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/classer %u
+Terminal=false
+Type=Application
+Icon=classer
+Categories=Utility;
+StartupWMClass=classer
+
+ 

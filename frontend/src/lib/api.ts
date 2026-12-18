@@ -1,0 +1,124 @@
+// Puerto único hacia el backend Go. Los bindings se regeneran solos a partir
+// de los servicios de Wails; el resto de la aplicación importa desde aquí y
+// nunca directo desde la carpeta bindings/.
+import {
+  AppService,
+  AulasService,
+  ConfiguracionService,
+  CiclosService,
+  SedesService,
+} from "../../bindings/github.com/JS-Taiyou/classer"
+import { DuracionCiclo, EstadoCiclo } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+
+export { AppService, AulasService, ConfiguracionService, CiclosService, SedesService, DuracionCiclo, EstadoCiclo }
+export type {
+  AulaEntrada,
+  CicloConEstado,
+  ConfiguracionEntrada,
+  EstadoConexion,
+  Exportacion,
+  SedeEntrada,
+} from "../../bindings/github.com/JS-Taiyou/classer"
+export type { Aula, Ciclo, Configuracion, Sede } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+
+// DURACIONES_CICLO lista las duraciones en el orden en que se muestran.
+// Debe coincidir con domain.DuracionesCiclo en Go.
+export const DURACIONES_CICLO: ReadonlyArray<{ valor: DuracionCiclo; etiqueta: string }> = [
+  { valor: DuracionCiclo.CicloMensual, etiqueta: "Mensual" },
+  { valor: DuracionCiclo.CicloBimestral, etiqueta: "Bimestral" },
+  { valor: DuracionCiclo.CicloTrimestral, etiqueta: "Trimestral" },
+  { valor: DuracionCiclo.CicloCuatrimestral, etiqueta: "Cuatrimestral" },
+  { valor: DuracionCiclo.CicloSemestral, etiqueta: "Semestral" },
+  { valor: DuracionCiclo.CicloAnual, etiqueta: "Anual" },
+]
+
+export function etiquetaDuracion(valor: DuracionCiclo | string): string {
+  return DURACIONES_CICLO.find((d) => d.valor === valor)?.etiqueta ?? String(valor)
+}
+
+// etiquetaEstado nombra el estado de un ciclo. Debe coincidir con
+// EstadoCiclo.Etiqueta en Go.
+export function etiquetaEstado(estado: EstadoCiclo | string): string {
+  switch (estado) {
+    case EstadoCiclo.CicloActivo:
+      return "Activo"
+    case EstadoCiclo.CicloProgramado:
+      return "Programado"
+    case EstadoCiclo.CicloFinalizado:
+      return "Finalizado"
+    default:
+      return String(estado)
+  }
+}
+
+export interface ErrorDeCampo {
+  campo: string
+  mensaje: string
+}
+
+// Los tipos de error que envía el backend (ver conexion.go).
+export type TipoError =
+  | "validacion"
+  | "enUso"
+  | "duplicado"
+  | "noEncontrado"
+  | "sinConexion"
+  | "referenciaInvalida"
+  | "interno"
+
+// ErrorApi es el error del backend ya interpretado: trae el tipo, el mensaje y
+// los detalles (errores por campo, o qué depende de lo que se quiso borrar).
+export class ErrorApi extends Error {
+  readonly tipo: TipoError
+  readonly errores: ErrorDeCampo[]
+  readonly uso: Record<string, number>
+
+  constructor(tipo: TipoError, mensaje: string, errores: ErrorDeCampo[] = [], uso: Record<string, number> = {}) {
+    super(mensaje)
+    this.name = "ErrorApi"
+    this.tipo = tipo
+    this.errores = errores
+    this.uso = uso
+  }
+
+  // erroresPorCampo devuelve el primer mensaje de cada campo, listo para pintar.
+  get erroresPorCampo(): Record<string, string> {
+    const mapa: Record<string, string> = {}
+    for (const err of this.errores) {
+      if (!(err.campo in mapa)) mapa[err.campo] = err.mensaje
+    }
+    return mapa
+  }
+}
+
+// aErrorApi convierte lo que rechaza una llamada al backend en un ErrorApi.
+// El backend manda su mensaje como JSON; si no lo es, se trata como error interno.
+export function aErrorApi(e: unknown): ErrorApi {
+  if (e instanceof ErrorApi) return e
+  const texto = e instanceof Error ? e.message : String(e)
+  const inicio = texto.indexOf("{")
+  if (inicio >= 0) {
+    try {
+      const dato = JSON.parse(texto.slice(inicio))
+      if (typeof dato.tipo === "string") {
+        return new ErrorApi(dato.tipo, dato.mensaje ?? texto, dato.errores ?? [], dato.uso ?? {})
+      }
+    } catch {
+      // No era JSON: cae al caso general.
+    }
+  }
+  return new ErrorApi("interno", texto)
+}
+
+// describirUso convierte el conteo de dependencias en algo legible:
+// { aulas: 3, grupos: 12 } → "3 aulas y 12 grupos".
+export function describirUso(uso: Record<string, number>): string {
+  // Con una sola unidad se quita la "s" final: "1 aula", "1 bloque de horario".
+  const enNumero = (entidad: string, conteo: number) =>
+    conteo === 1 ? entidad.replace(/s\b/, "") : entidad
+  const partes = Object.entries(uso)
+    .filter(([, conteo]) => conteo > 0)
+    .map(([entidad, conteo]) => `${conteo} ${enNumero(entidad, conteo)}`)
+  if (partes.length <= 1) return partes.join("")
+  return partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1]
+}

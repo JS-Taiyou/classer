@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="classer.exe"
+        Arguments=""
+        InstallLocation="C:\Program Files\Jorge Pablo Solis Balderas\Classer">
+    </Installer>
+    <PackageInformation
+        PackageName="Classer"
+        PackageDisplayName="Classer"
+        PublisherName="CN=Jorge Pablo Solis Balderas"
+        PublisherDisplayName="Jorge Pablo Solis Balderas"
+        Version="0.1.0.0"
+        PackageDescription="Asistencia en la asignacion de horarios de profesores">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="app.classer.desktop"
+                Description="Asistencia en la asignacion de horarios de profesores"
+                DisplayName="Classer"
+                ExecutableName="classer.exe"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>Classer</DisplayName>
+            <PublisherDisplayName>Jorge Pablo Solis Balderas</PublisherDisplayName>
+            <Description>Asistencia en la asignacion de horarios de profesores</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="classer.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>
