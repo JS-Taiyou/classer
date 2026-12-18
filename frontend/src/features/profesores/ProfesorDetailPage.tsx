@@ -1,14 +1,22 @@
 import { useState } from "react"
-import { ArrowLeftIcon, CalendarDaysIcon, MailIcon, PencilIcon, PhoneIcon, Trash2Icon } from "lucide-react"
+import { ArrowLeftIcon, CalendarDaysIcon, MailIcon, PencilIcon, PhoneIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
-import { etiquetaEstado, formatearHoras, ProfesoresService, type ResumenDeGrupo } from "@/lib/api"
+import {
+  etiquetaEstado,
+  formatearHoras,
+  ProfesoresService,
+  type Colision,
+  type ResumenDeGrupo,
+} from "@/lib/api"
 import { agruparPor } from "@/lib/listas"
+import { cuandoDe, clasesDe, contarColisiones } from "@/lib/colisiones"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { ListaGrupos } from "@/components/ListaGrupos"
 import { ProximoHito } from "@/components/ProximoHito"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -55,6 +63,7 @@ export function ProfesorDetailPage() {
   }
 
   const { profesor, carga, grupos } = ficha
+  const colisiones = ficha.colisiones ?? []
   const telefonos = profesor.telefonos ?? []
   const porMateria = carga.porMateria ?? []
   const sedes = carga.sedes ?? []
@@ -121,6 +130,8 @@ export function ProfesorDetailPage() {
         </div>
       </header>
 
+      {colisiones.length > 0 ? <AvisoDeColisiones colisiones={colisiones} /> : null}
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,22rem)_1fr]">
         <div className="flex flex-col gap-6">
           <Card>
@@ -183,7 +194,7 @@ export function ProfesorDetailPage() {
           <CardContent className="flex flex-col gap-6">
             {porCiclo.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Todavía no tiene grupos. Se asignan al abrir un grupo, que llega en un próximo hito.
+                Todavía no tiene grupos. Se abren con «Abrir grupo», en la ficha de cada sede.
               </p>
             ) : (
               porCiclo.map(({ clave: cicloId, items }) => {
@@ -227,5 +238,44 @@ export function ProfesorDetailPage() {
         />
       ) : null}
     </div>
+  )
+}
+
+// AvisoDeColisiones muestra en rojo las clases de este profesor que compiten
+// por el mismo horario. Hasta que llegue el calendario semanal (H3), que las
+// pintará ahí, esta lista es donde se ven; cada clase lleva a editar su grupo.
+function AvisoDeColisiones({ colisiones }: { colisiones: Colision[] }) {
+  return (
+    <Alert variant="destructive">
+      <TriangleAlertIcon />
+      <AlertTitle>{contarColisiones(colisiones.length)} sin resolver</AlertTitle>
+      <AlertDescription>
+        <p>Estas clases compiten por el mismo horario. Edita alguno de sus grupos para corregirlo.</p>
+        <ul className="flex flex-col gap-2">
+          {colisiones.map((colision, i) => (
+            <li key={i} className="flex flex-col gap-0.5">
+              <span className="font-semibold text-destructive">{cuandoDe(colision)}</span>
+              <ul className="flex flex-col">
+                {clasesDe(colision).map((clase) => (
+                  <li key={clase.bloqueId}>
+                    <Link
+                      to={`/grupos/${clase.grupoId}/editar`}
+                      className="font-medium text-destructive underline underline-offset-3 hover:text-destructive/80"
+                    >
+                      {clase.grupoNombre}
+                    </Link>
+                    <span className="text-destructive/80">
+                      {" "}
+                      · {clase.sedeNombre}
+                      {clase.cicloNombre ? ` · ${clase.cicloNombre}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   )
 }

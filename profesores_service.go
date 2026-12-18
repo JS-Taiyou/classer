@@ -47,12 +47,14 @@ type ProfesorEnLista struct {
 	Sedes         []string `json:"sedes"`
 }
 
-// FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal y
-// sus grupos de los ciclos que no han terminado.
+// FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal,
+// sus grupos de los ciclos que no han terminado y las colisiones sin resolver
+// que tenga (clases suyas que se pisan).
 type FichaDeProfesor struct {
-	Profesor domain.Profesor             `json:"profesor"`
-	Carga    scheduling.CargaSemanal     `json:"carga"`
-	Grupos   []scheduling.ResumenDeGrupo `json:"grupos"`
+	Profesor   domain.Profesor             `json:"profesor"`
+	Carga      scheduling.CargaSemanal     `json:"carga"`
+	Grupos     []scheduling.ResumenDeGrupo `json:"grupos"`
+	Colisiones []scheduling.Colision       `json:"colisiones"`
 }
 
 // Listar devuelve los profesores que coinciden con el texto de búsqueda, cada
@@ -120,6 +122,12 @@ func (s *ProfesoresService) Ficha(id string) (FichaDeProfesor, error) {
 		Profesor: profesor,
 		Carga:    scheduling.CargaDelProfesor(grupos, hoy),
 		Grupos:   make([]scheduling.ResumenDeGrupo, 0, len(grupos)),
+	}
+	// Los choques entre sus clases ya guardadas, de cualquier ciclo: son los
+	// mismos que cuenta el aviso de colisiones sin resolver.
+	ficha.Colisiones = scheduling.ColisionesExistentes(grupos, nil)
+	if ficha.Colisiones == nil {
+		ficha.Colisiones = []scheduling.Colision{}
 	}
 	for _, grupo := range grupos {
 		// Los grupos de ciclos terminados son historial: no se listan.

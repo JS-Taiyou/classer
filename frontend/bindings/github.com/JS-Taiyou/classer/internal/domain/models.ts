@@ -15,6 +15,27 @@ export interface Aula {
 }
 
 /**
+ * BloqueHorario es una reunión semanal de un grupo: un día, una hora de
+ * inicio, una duración de clase y, opcionalmente, un descanso intermedio.
+ * 
+ * La modalidad vive aquí y no en el grupo para que un mismo grupo pueda
+ * combinar clases en aula un día y a distancia otro.
+ */
+export interface BloqueHorario {
+    "id": string;
+    "createdAt": string;
+    "updatedAt": string;
+    "grupoId": string;
+    "diaSemana": number;
+    "inicioMin": number;
+    "duracionMin": number;
+    "descansoMin": number;
+    "descansoEnMin": number;
+    "modalidad": ModalidadBloque;
+    "aulaId": string | null;
+}
+
+/**
  * Ciclo es el periodo en que se imparte un grupo. Es global: un mismo ciclo
  * aplica a todas las sedes.
  */
@@ -89,6 +110,20 @@ export enum DuracionCiclo {
 };
 
 /**
+ * ErrorCampo señala un problema en un campo concreto de un formulario.
+ */
+export interface ErrorCampo {
+    "campo": string;
+    "mensaje": string;
+}
+
+/**
+ * ErroresValidacion reúne los errores de campo de una operación.
+ * Cumple la interfaz error para poder devolverse tal cual.
+ */
+export type ErroresValidacion = ErrorCampo[] | null;
+
+/**
  * EstadoCiclo es la situación de un ciclo respecto a la fecha de hoy.
  * No se guarda: siempre se deriva de sus fechas.
  */
@@ -104,6 +139,40 @@ export enum EstadoCiclo {
 };
 
 /**
+ * Grupo reúne a los alumnos de una materia con un profesor y un horario.
+ * Su nombre es único dentro del ciclo y la sede.
+ */
+export interface Grupo {
+    "id": string;
+    "createdAt": string;
+    "updatedAt": string;
+    "sedeId": string;
+    "cicloId": string;
+    "materiaId": string;
+    "profesorId": string | null;
+    "nombre": string;
+    "notas": string;
+}
+
+/**
+ * GrupoDetalle es un grupo con sus bloques y las filas a las que apunta, ya
+ * cargadas. Lo usan las fichas, los reportes y, más adelante, el editor de horario.
+ */
+export interface GrupoDetalle {
+    "grupo": Grupo;
+    "sede": Sede;
+    "ciclo": Ciclo;
+    "materia": Materia;
+    "profesor": Profesor | null;
+    "bloques": BloqueHorario[] | null;
+
+    /**
+     * Aulas son las que usan sus bloques impartidos en aula.
+     */
+    "aulas": Aula[] | null;
+}
+
+/**
  * Materia es lo que se enseña en un grupo.
  */
 export interface Materia {
@@ -115,6 +184,19 @@ export interface Materia {
     "descripcion": string;
     "color": string;
 }
+
+/**
+ * ModalidadBloque indica si un bloque de horario se imparte en un aula o a distancia.
+ */
+export enum ModalidadBloque {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    ModalidadAula = "aula",
+    ModalidadDistancia = "distancia",
+};
 
 /**
  * Profesor es quien imparte uno o varios grupos, en una o varias sedes.

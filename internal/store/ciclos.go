@@ -148,7 +148,13 @@ func (s *Store) cargarGrupos(ctx context.Context, filtro func(*gorm.DB) *gorm.DB
 
 	detalles := make([]domain.GrupoDetalle, 0, len(grupos))
 	for _, grupo := range grupos {
-		detalle := domain.GrupoDetalle{Grupo: grupo, Profesor: grupo.Profesor, Bloques: porGrupo[grupo.ID]}
+		// Un grupo sin bloques lleva una lista vacía, no nula: quien lo lee
+		// no tiene que distinguir los dos casos.
+		bloques := porGrupo[grupo.ID]
+		if bloques == nil {
+			bloques = []domain.BloqueHorario{}
+		}
+		detalle := domain.GrupoDetalle{Grupo: grupo, Profesor: grupo.Profesor, Bloques: bloques}
 		if grupo.Sede != nil {
 			detalle.Sede = *grupo.Sede
 		}
@@ -158,8 +164,11 @@ func (s *Store) cargarGrupos(ctx context.Context, filtro func(*gorm.DB) *gorm.DB
 		if grupo.Materia != nil {
 			detalle.Materia = *grupo.Materia
 		}
+		// Cada aula sale una sola vez, aunque varios bloques usen la misma.
+		vistas := map[string]bool{}
 		for _, bloque := range detalle.Bloques {
-			if bloque.Aula != nil {
+			if bloque.Aula != nil && !vistas[bloque.Aula.ID] {
+				vistas[bloque.Aula.ID] = true
 				detalle.Aulas = append(detalle.Aulas, *bloque.Aula)
 			}
 		}

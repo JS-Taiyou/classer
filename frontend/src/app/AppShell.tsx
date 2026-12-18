@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { toast, Toaster } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
+import { AvisoColisiones } from "@/components/AvisoColisiones"
 import {
   Sidebar,
   SidebarContent,
@@ -107,6 +108,7 @@ export function AppShell() {
           ) : null}
         </header>
         <main className="flex flex-1 flex-col overflow-auto p-6">
+          <AvisoColisiones />
           <Outlet />
         </main>
       </SidebarInset>

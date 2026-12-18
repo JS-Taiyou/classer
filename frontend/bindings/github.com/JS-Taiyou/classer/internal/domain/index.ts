@@ -3,14 +3,20 @@
 
 export {
     DuracionCiclo,
-    EstadoCiclo
+    EstadoCiclo,
+    ModalidadBloque
 } from "./models.js";
 
 export type {
     Aula,
+    BloqueHorario,
     Ciclo,
     Configuracion,
     Date,
+    ErrorCampo,
+    ErroresValidacion,
+    Grupo,
+    GrupoDetalle,
     Materia,
     Profesor,
     Sede

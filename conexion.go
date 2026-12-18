@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
+	"github.com/JS-Taiyou/classer/internal/scheduling"
 	"github.com/JS-Taiyou/classer/internal/store"
 )
 
@@ -88,6 +89,16 @@ const (
 	tipoNoEncontrado = "noEncontrado"
 	tipoSinConexion  = "sinConexion"
 	tipoInterno      = "interno"
+	// tipoConflicto impide guardar un horario: el profesor ya tiene clase a esa
+	// hora o se pasa de su máximo de horas.
+	tipoConflicto = "conflicto"
+	// tipoConfirmacion pide al usuario confirmar antes de guardar: hoy, las
+	// clases en sedes distintas demasiado seguidas.
+	tipoConfirmacion = "confirmacion"
+	// tipoColisiones impide guardar el cambio de fechas de un ciclo mientras
+	// deje clases del mismo profesor pisándose, hasta que el usuario declare
+	// que lo resolverá después.
+	tipoColisiones = "colisiones"
 )
 
 // ErrorAPI es el error que llega a la interfaz. Su mensaje es JSON con el tipo
@@ -99,6 +110,12 @@ type ErrorAPI struct {
 	Mensaje string              `json:"mensaje"`
 	Errores []domain.ErrorCampo `json:"errores,omitempty"`
 	Uso     map[string]int      `json:"uso,omitempty"`
+	// Revision detalla un horario que no se pudo guardar: qué días chocan y
+	// contra qué clases. Solo viene con los tipos conflicto y confirmacion.
+	Revision *scheduling.Revision `json:"revision,omitempty"`
+	// Colisiones detalla las clases del mismo profesor que se pisarían con las
+	// fechas nuevas de un ciclo. Solo viene con el tipo colisiones.
+	Colisiones []scheduling.Colision `json:"colisiones,omitempty"`
 }
 
 // ErrorAPI cumple la interfaz error.

@@ -100,7 +100,7 @@ func TestCicloExcel(t *testing.T) {
 	})
 
 	t.Run("encabezados de la hoja de sede", func(t *testing.T) {
-		quiero := "Grupo|Materia|Profesor|Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo|Horas de clase por semana"
+		quiero := "Grupo|Materia|Profesor|Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo|Horas de clase"
 		if got := strings.Join(hojas["Centro"][0], "|"); got != quiero {
 			t.Errorf("encabezado = %q", got)
 		}
@@ -172,7 +172,7 @@ func TestCicloExcel(t *testing.T) {
 		if len(filas) != 3 {
 			t.Fatalf("la hoja Profesores tiene %d filas, se esperaban 3", len(filas))
 		}
-		if got := strings.Join(filas[0], "|"); got != "Profesor|Correo|Teléfonos|Sedes|Grupos|Horas de clase por semana" {
+		if got := strings.Join(filas[0], "|"); got != "Profesor|Correo|Teléfonos|Sedes|Grupos|Total de horas asignadas" {
 			t.Errorf("encabezado = %q", got)
 		}
 		// Se ordena por apellidos: Ríos antes que Torres.

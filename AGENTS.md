@@ -22,6 +22,8 @@ ciclos_service.go        CiclosService: ciclos (alta, edición, borrado) y expor
                          a Excel.
 profesores_service.go    ProfesoresService: profesores, su carga semanal y ficha.
 materias_service.go      MateriasService: materias y sus grupos por ciclo.
+grupos_service.go        GruposService: grupos y horario (revisión en vivo,
+                         guardar, borrar) y nombre sugerido.
 configuracion_service.go ConfiguracionService: ajustes globales.
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
@@ -30,8 +32,11 @@ internal/
   domain/                Modelos (tablas), tipos de valor y validación de campos.
   scheduling/            Lógica pura de horarios: tramos, solapes, conflictos,
                          ciclos, máximo de horas, avisos de traslado y la carga
-                         semanal de un profesor (resumen.go).
+                         semanal de un profesor (resumen.go); la revisión
+                         completa de un horario (revision.go) y las colisiones
+                         ya guardadas (colisiones.go).
   store/                 Conexión, migraciones versionadas y repositorios.
+    storetest/           Reparto de la base de pruebas entre paquetes de test.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
   seed/                  Datos de demostración y su comprobación.
   config/                Configuración local (DSN), fuera del repositorio.
@@ -41,7 +46,11 @@ frontend/
   src/app/               Router, estado global y marco de la aplicación.
   src/features/<area>/   Una carpeta por área funcional.
   src/components/        Componentes propios (ui/ es de shadcn).
+    horario/             Editor de horario, sus avisos y la vista previa semanal.
   src/lib/api.ts         Puerto único hacia el backend.
+  src/lib/horario.ts     Estado del editor de horario y sus cambios (puro).
+  src/lib/colisiones.ts  Agrupar y nombrar las colisiones sin resolver.
+  src/lib/eventos.ts     Aviso de que cambió un horario, para refrescar el aviso.
   src/lib/texto.ts       Comparar sin acentos, dar formato a fechas y horas.
   src/lib/listas.ts      Agrupar listas y formar plurales.
   src/lib/archivos.ts    Descarga de archivos cuando no hay ventana nativa.
@@ -66,6 +75,14 @@ build/                   Assets de compilación de Wails. Generados: no editar a
 | Tipos del frontend | `cd frontend && npx tsc --noEmit` |
 | Compilar el frontend | `cd frontend && npm run build` |
 | Regenerar bindings | `wails3 task common:generate:bindings` |
+
+Para correr los tests con la base de pruebas desde Git Bash, sin escribir el
+DSN en ningún archivo del repositorio:
+
+```sh
+export CLASSER_TEST_DSN=$(python -c "import json,os;print(json.load(open(os.path.expandvars(r'%APPDATA%\classer\config.json')))['database']['dsnPruebas'])")
+go test . ./cmd/... ./internal/...
+```
 
 `go build ./...` y `go vet ./...` fallan sin querer: incluyen `build/ios`, un
 paquete de Wails que solo compila en macOS. Usa siempre `. ./cmd/... ./internal/...`.
@@ -97,6 +114,13 @@ falla al escribirlo. Sin cerrar la app del usuario:
 - `internal/seed` comprueba los datos de demostración con las mismas funciones
   de `scheduling` que usará la aplicación. Si cambias una regla y ese test
   falla, arregla el seed; no lo relajes.
+- Varios paquetes comparten **la misma** base de pruebas y los tests borran sus
+  tablas. Todo test que la use reserva primero con `storetest.Reservar(t, dsn)`
+  (o `tiendaDePrueba(t)`, que ya lo hace): es un candado de PostgreSQL que hace
+  esperar a un paquete hasta que el anterior terminó. Sin él, `go test` con
+  varios paquetes a la vez se pisan entre sí.
+- `grupos_service_test.go` (paquete `main`) carga el seed en la base de pruebas
+  y recorre los criterios de aceptación de H2 contra `GruposService`.
 
 ## Cómo viaja una llamada
 
@@ -114,7 +138,7 @@ componente React → src/lib/api.ts → frontend/bindings (generado)
 ## Errores
 
 Los servicios devuelven `*ErrorAPI`, cuyo mensaje es JSON:
-`{"tipo": "...", "mensaje": "...", "errores": [...], "uso": {...}}`.
+`{"tipo": "...", "mensaje": "...", "errores": [...], "uso": {...}, "revision": {...}}`.
 
 | `tipo` | Cuándo | Qué trae |
 |---|---|---|
@@ -123,7 +147,16 @@ Los servicios devuelven `*ErrorAPI`, cuyo mensaje es JSON:
 | `duplicado` | Valor único repetido | — |
 | `noEncontrado` | La fila no existe | — |
 | `sinConexion` | No hay BD o no responde | — |
+| `conflicto` | Un horario no se puede guardar: pisa una clase del profesor (o dos del propio grupo) o deja al profesor por encima de su máximo | `revision` completa |
+| `confirmacion` | Hay clases en sedes distintas muy seguidas y falta confirmar | `revision`, con los traslados |
+| `colisiones` | Las fechas nuevas de un ciclo dejan clases del mismo profesor pisándose y falta la aceptación del usuario | `colisiones` (ver abajo) |
 | `interno` | Cualquier otro caso | el mensaje original |
+
+`revision` es el mismo `scheduling.Revision` que devuelve `GruposService.Revisar`
+en vivo; la interfaz lo pinta igual en los dos casos.
+
+`colisiones` son `scheduling.Colision`: cada choque trae al profesor, el día y
+el tramo, y las clases que compiten (grupo, materia, sede, ciclo).
 
 En el frontend, `aErrorApi(e)` lo interpreta. Un error que llega como `interno`
 significa que alguien devolvió un `error` sin pasar por `errorAPI`.
@@ -163,7 +196,56 @@ En el frontend, cada entidad sigue el mismo patrón de tres piezas:
   borró es la propia ficha, vuelve a la lista con `navigate`.
 
 Si varias fichas muestran grupos, reutiliza `src/components/ListaGrupos.tsx`
-(`mostrarSede`, `mostrarProfesor`).
+(`mostrarSede`, `mostrarProfesor`), o `src/features/grupos/TablaGrupos.tsx`
+cuando hace falta la tabla completa con acciones.
+
+Un formulario largo no cabe en un diálogo: Abrir grupo es una página
+(`GrupoFormPage.tsx`) con dos rutas, `/sedes/:sedeId/grupos/nuevo` y
+`/grupos/:id/editar`, que se distinguen por el parámetro de ruta.
+
+### Horarios: cómo se revisan y se guardan
+
+- El estado del editor vive en `src/lib/horario.ts` y es puro: `EstadoHorario`
+  (días activos, si el horario y el aula van por día, y los tramos de cada día).
+  Los cambios pasan por sus funciones (`cambiarDias`, `cambiarTramo`,
+  `agregarClase`…), nunca mutando el estado. `clasesDe()` enumera las clases en
+  el **mismo orden** en que se envían al backend: los conflictos y avisos
+  apuntan a ese índice.
+- Mientras se edita, `GrupoFormPage` llama `GruposService.Revisar(id, entrada)`
+  con una espera de 250 ms. No escribe nada. Al editar, `id` es el grupo que se
+  edita para que no se compare consigo mismo; al abrir uno nuevo, va vacío.
+- Al guardar, el backend repite la revisión **dentro de la transacción** y
+  manda: `decidirGuardado` decide entre guardar, devolver `conflicto` o pedir
+  `confirmacion`. La interfaz nunca da por hecho que su revisión en vivo sigue
+  siendo cierta.
+- Un aviso de una fila compartida por varios días se muestra una vez por día
+  afectado, con el nombre del día delante (`MensajesDeClase` con `prefijo`).
+
+### Colisiones sin resolver
+
+Una **colisión sin resolver** es un choque ya guardado: dos o más clases del
+mismo profesor que se pisan y cuyos ciclos se solapan.
+
+- **No se guarda en ninguna tabla**: se calcula de los datos con
+  `scheduling.ColisionesExistentes(grupos, involucra)`. Así el aviso no puede
+  quedarse viejo: aparece cuando hay choques y se va cuando se corrigen. No
+  añadas una tabla de «flags»: si hace falta recordar algo más, se derivan
+  igual.
+- Solo hay una puerta por la que nace una: cambiar las fechas de un ciclo.
+  `revisarColisionesDeCiclo` (en `ciclos_service.go`) compara los choques de
+  los grupos de ese ciclo **antes y después** de las fechas nuevas, y devuelve
+  el tipo `colisiones` solo con los nuevos. Con
+  `CicloEntrada.AceptarColisiones` se guarda igual. La revisión y el guardado
+  van en la misma transacción (`EnTransaccion`).
+- `GruposService.ColisionesSinResolver()` alimenta el aviso
+  (`src/components/AvisoColisiones.tsx`), que vive en `AppShell` y solo se
+  consulta en las rutas de las vistas generales. Vuelve a consultarse al
+  cambiar de ruta y cuando alguien llama `avisarCambioDeHorario()`
+  (`src/lib/eventos.ts`): llama a esa función después de guardar un ciclo o de
+  borrar un grupo sin salir de la página.
+- Un cambio de fechas que deja **las mismas** colisiones que ya había no
+  vuelve a pedir el check: una colisión se reconoce por los ids de sus bloques
+  (`Colision.clave()`).
 
 ### Base de datos: portabilidad
 
@@ -220,10 +302,23 @@ En producción la base está en Neon, en la nube.
   propio de la ventana.
 - Los campos de fecha son `<Input type="date">`, cuyo valor ya es `AAAA-MM-DD`,
   el formato del backend. No hay que convertir.
+- Los de hora son `<Input type="time">`, que exige `HH:MM` con cero a la
+  izquierda: usa `horaDeInput()` de `src/lib/texto.ts`. Con `formatearHora()`
+  (`"8:00"`) el campo se ve vacío antes de las 10:00.
 - Lo que calcula el backend (estado de un ciclo, ciclo por defecto, horas de un
   profesor, fecha de fin propuesta) no se vuelve a calcular en TypeScript:
   después de guardar se vuelve a pedir la lista con `recargar()`.
 - El gestor de paquetes es npm, que es el valor por defecto del Taskfile.
+- Tailwind 4 trae consultas de contenedor: `@container` en el padre y
+  `@lg:` en los hijos. Se usan en la vista previa semanal para poner el día
+  corto cuando no cabe el nombre completo.
+- En una tabla, dos filas pueden llamarse igual (el nombre del grupo es único
+  por ciclo y sede). Para probar o automatizar, elige por id de ruta o por un
+  nombre de botón único, no «el último botón de la lista».
+- `DialogContent` no tiene alto máximo: un diálogo cuyo contenido puede crecer
+  (una lista de errores) debe llevar `max-h-[calc(100svh-2rem)] overflow-y-auto`
+  en su `className`, y la lista larga, su propio `max-h` con desplazamiento.
+  Si no, en una ventana baja los botones quedan fuera del alcance.
 
 ### Exportar archivos
 
@@ -240,15 +335,19 @@ En producción la base está en Neon, en la nube.
 
 Hecho: andamiaje completo, esquema migrado, lógica de horarios con tests, la
 primera rebanada (Sedes y Aulas) con pantalla de conexión, la configuración
-global, la lista de ciclos con exporte a Excel, el seed de demostración y el
+global, la lista de ciclos con exporte a Excel, el seed de demostración, el
 hito H1 (Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado;
 ficha del profesor con sus horas por semana y sus grupos; ficha de la materia
-con sus grupos por sede).
+con sus grupos por sede) y el hito H2 (abrir y editar grupos con el editor de
+horario, la revisión en vivo de conflictos, máximo de horas y traslados, la
+vista previa semanal, la lista global de grupos y la pestaña Grupos de la sede),
+más las colisiones sin resolver: el cambio de fechas de un ciclo se bloquea
+si deja clases pisándose, se acepta con un check y queda un aviso en todas
+las vistas generales.
 
-Pendiente, en orden: abrir grupo con el editor de horario y la detección de
-conflictos (donde se conectan el máximo de horas y el aviso de traslado, cuya
-lógica ya existe), calendarios, búsqueda avanzada. El detalle y los criterios
-de aceptación de cada hito están en `docs/SPEC.md`.
+Pendiente, en orden: calendarios (con las clases de una colisión pintadas en
+rojo), búsqueda avanzada. El detalle y los criterios de aceptación de cada
+hito están en `docs/SPEC.md`.
 
 ## Entorno de desarrollo verificado
 

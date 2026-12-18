@@ -17,14 +17,23 @@ completa está en [`docs/SPEC.md`](docs/SPEC.md), con el plan por hitos.
   cada sede, ciclo por ciclo.
 - **Ciclos:** globales, con su estado (programado, activo o finalizado). Al
   crear uno se propone la fecha de fin a partir del inicio y la duración.
+- **Grupos y horario:** se abren desde la ficha de una sede, con materia,
+  profesor, ciclo y un editor de horario semanal (periodicidad, duración,
+  descanso y aula por día). Mientras se captura, Classer avisa en vivo de los
+  choques con las clases del profesor, de las aulas ocupadas y de las clases en
+  sedes distintas muy seguidas, y muestra una vista previa de la semana. Un
+  choque o pasarse del máximo de horas impide guardar.
+- **Colisiones sin resolver:** cambiar las fechas de un ciclo se bloquea si
+  deja clases del mismo profesor pisándose. Si sabes que lo arreglarás
+  después, lo aceptas con un check y Classer te lo recuerda con un aviso en
+  todos los listados, con el listado de profesores afectados y sus clases en
+  rojo en la ficha de cada uno.
 - **Exporte a Excel** de cada ciclo: una hoja por sede con sus grupos y una con
   todos los profesores y sus horas.
 - **Ajustes globales:** duración de ciclo por defecto, máximo de horas por
   profesor por semana y margen entre sedes.
 
-Todavía no está construido: abrir grupos y asignar su horario (con la detección
-de conflictos y el aviso entre sedes), el calendario semanal y la búsqueda
-avanzada. La lógica de horarios detrás de todo eso ya existe y está probada.
+Todavía no está construido: el calendario semanal y la búsqueda avanzada.
 
 ## Stack
 

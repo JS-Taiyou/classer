@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { Building2Icon, CalendarDaysIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { type Sede, SedesService } from "@/lib/api"
 import { useCarga } from "@/hooks/useCarga"
@@ -26,6 +26,7 @@ type Formulario = { sede: Sede | null } | null
 
 // SedesPage es la lista de sedes con búsqueda, alta, edición y borrado.
 export function SedesPage() {
+  const navigate = useNavigate()
   const { datos, cargando, error, recargar, fijarDatos } = useCarga(() => SedesService.Listar(""), [])
   const [busqueda, setBusqueda] = useState("")
   // formulario es null cuando el diálogo está cerrado; sede null significa "crear".
@@ -127,12 +128,14 @@ export function SedesPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      <ProximoHito>
-                        <Button variant="ghost" size="sm" disabled>
-                          <PlusIcon aria-hidden="true" />
-                          Abrir grupo
-                        </Button>
-                      </ProximoHito>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/sedes/${sede.id}/grupos/nuevo`)}
+                      >
+                        <PlusIcon aria-hidden="true" />
+                        Abrir grupo
+                      </Button>
                       <ProximoHito>
                         <Button variant="ghost" size="icon-sm" disabled aria-label="Calendario de la sede">
                           <CalendarDaysIcon aria-hidden="true" />

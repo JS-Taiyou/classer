@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { ArrowLeftIcon, CalendarDaysIcon, PencilIcon, PlusIcon } from "lucide-react"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { SedesService } from "@/lib/api"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AulasTab } from "@/features/aulas/AulasTab"
+import { GruposTab } from "@/features/sedes/GruposTab"
 import { SedeFormDialog } from "@/features/sedes/SedeFormDialog"
 
 // SedeDetailPage es la ficha de una sede: sus datos, los botones de abrir grupo
@@ -17,6 +18,7 @@ import { SedeFormDialog } from "@/features/sedes/SedeFormDialog"
 // porque son globales.
 export function SedeDetailPage() {
   const { id = "" } = useParams()
+  const navigate = useNavigate()
   const { datos: sede, cargando, error, recargar, fijarDatos } = useCarga(() => SedesService.Obtener(id), [id])
   const [editando, setEditando] = useState(false)
   const [pestania, setPestania] = useState<string | null>("aulas")
@@ -69,12 +71,10 @@ export function SedeDetailPage() {
             <PencilIcon aria-hidden="true" />
             Editar
           </Button>
-          <ProximoHito>
-            <Button disabled>
-              <PlusIcon aria-hidden="true" />
-              Abrir grupo
-            </Button>
-          </ProximoHito>
+          <Button onClick={() => navigate(`/sedes/${sede.id}/grupos/nuevo`)}>
+            <PlusIcon aria-hidden="true" />
+            Abrir grupo
+          </Button>
           <ProximoHito>
             <Button variant="outline" disabled>
               <CalendarDaysIcon aria-hidden="true" />
@@ -87,14 +87,13 @@ export function SedeDetailPage() {
       <Tabs value={pestania} onValueChange={setPestania} className="gap-4">
         <TabsList>
           <TabsTrigger value="aulas">Aulas</TabsTrigger>
-          <ProximoHito>
-            <TabsTrigger value="grupos" disabled>
-              Grupos
-            </TabsTrigger>
-          </ProximoHito>
+          <TabsTrigger value="grupos">Grupos</TabsTrigger>
         </TabsList>
         <TabsContent value="aulas">
           <AulasTab sedeId={sede.id} />
+        </TabsContent>
+        <TabsContent value="grupos">
+          <GruposTab sedeId={sede.id} />
         </TabsContent>
       </Tabs>
 

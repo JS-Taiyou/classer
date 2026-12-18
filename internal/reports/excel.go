@@ -21,8 +21,15 @@ const NombreHojaProfesores = "Profesores"
 // hojaBase es la hoja con la que arranca un libro nuevo de excelize.
 const hojaBase = "Sheet1"
 
-// columnaHoras es el título de la última columna, igual en todas las hojas.
-const columnaHoras = "Horas de clase por semana"
+// Los títulos de la última columna de cada hoja. Van cortos y con la columna
+// a su medida: el encabezado mide dos renglones de alto, y un título más largo
+// se parte en tres y sale cortado.
+const (
+	// columnaHorasSede es las horas semanales de cada grupo, en las hojas de sede.
+	columnaHorasSede = "Horas de clase"
+	// columnaHorasProfesor es la suma de las horas de los grupos de cada profesor.
+	columnaHorasProfesor = "Total de horas asignadas"
+)
 
 // etiquetaTotal encabeza la fila de suma de cada hoja de sede.
 const etiquetaTotal = "Total en la sede"
@@ -111,7 +118,7 @@ func columnasSede() []string {
 	for dia := 1; dia <= 7; dia++ {
 		titulos = append(titulos, scheduling.NombreDia(dia))
 	}
-	return append(titulos, columnaHoras)
+	return append(titulos, columnaHorasSede)
 }
 
 // hojaDeSede escribe la lista de grupos de una sede en el ciclo: un grupo por
@@ -178,7 +185,7 @@ func hojaDeSede(f *excelize.File, e estilos, hoja string, grupos []domain.GrupoD
 	if err := f.SetRowHeight(hoja, 1, 28); err != nil {
 		return err
 	}
-	for i, ancho := range []float64{26, 24, 26, 19, 19, 19, 19, 19, 19, 19, 13} {
+	for i, ancho := range []float64{26, 24, 26, 19, 19, 19, 19, 19, 19, 19, 16} {
 		desde, _ := excelize.ColumnNumberToName(i + 1)
 		if err := f.SetColWidth(hoja, desde, desde, ancho); err != nil {
 			return err
@@ -192,7 +199,7 @@ func hojaDeSede(f *excelize.File, e estilos, hoja string, grupos []domain.GrupoD
 // tienen en el ciclo y la suma de sus horas de clase semanales.
 func hojaDeProfesores(f *excelize.File, e estilos, datos DatosCiclo) error {
 	hoja := NombreHojaProfesores
-	titulos := []string{"Profesor", "Correo", "Teléfonos", "Sedes", "Grupos", columnaHoras}
+	titulos := []string{"Profesor", "Correo", "Teléfonos", "Sedes", "Grupos", columnaHorasProfesor}
 	if _, err := f.NewSheet(hoja); err != nil {
 		return err
 	}
@@ -259,7 +266,7 @@ func hojaDeProfesores(f *excelize.File, e estilos, datos DatosCiclo) error {
 	if err := f.SetRowHeight(hoja, 1, 28); err != nil {
 		return err
 	}
-	for i, ancho := range []float64{30, 30, 26, 22, 40, 13} {
+	for i, ancho := range []float64{30, 30, 26, 22, 40, 26} {
 		desde, _ := excelize.ColumnNumberToName(i + 1)
 		if err := f.SetColWidth(hoja, desde, desde, ancho); err != nil {
 			return err

@@ -20,7 +20,9 @@ import * as domain$0 from "./internal/domain/models.js";
 import * as $models from "./models.js";
 
 /**
- * Actualizar guarda los campos editables de un ciclo existente.
+ * Actualizar guarda los campos editables de un ciclo existente. Si las fechas
+ * nuevas hacen que clases del mismo profesor se pisan, no guarda hasta que la
+ * entrada traiga AceptarColisiones (ver revisarColisionesDeCiclo).
  */
 export function Actualizar(id: string, entrada: $models.CicloEntrada): $CancellablePromise<domain$0.Ciclo> {
     return $Call.ByID(3078724602, id, entrada);

@@ -133,8 +133,9 @@ func TestCargarDatosYGruposDeCiclo(t *testing.T) {
 		if len(conProfesor.Bloques) != 2 || conProfesor.Bloques[0].DiaSemana != 1 || conProfesor.Bloques[1].DiaSemana != 3 {
 			t.Errorf("bloques del grupo con profesor = %+v, se esperaban lunes y miércoles en orden", conProfesor.Bloques)
 		}
-		if len(conProfesor.Aulas) != 2 || conProfesor.Aulas[0].Nombre != "Aula 1" || conProfesor.Aulas[0].SedeID != conProfesor.Sede.ID {
-			t.Errorf("aulas del grupo con profesor = %+v", conProfesor.Aulas)
+		// Los dos bloques usan la misma aula: sale una sola vez.
+		if len(conProfesor.Aulas) != 1 || conProfesor.Aulas[0].Nombre != "Aula 1" || conProfesor.Aulas[0].SedeID != conProfesor.Sede.ID {
+			t.Errorf("aulas del grupo con profesor = %+v, se esperaba solo Aula 1", conProfesor.Aulas)
 		}
 		if sinProfesor.Grupo.Nombre != "Inglés – G1" || sinProfesor.Sede.Nombre != "Del Valle" || len(sinProfesor.Bloques) != 1 ||
 			sinProfesor.Bloques[0].Modalidad != domain.ModalidadDistancia || len(sinProfesor.Aulas) != 0 {

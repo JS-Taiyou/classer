@@ -19,6 +19,20 @@ export interface AulaEntrada {
 }
 
 /**
+ * BloqueEntrada es una reunión semanal de un grupo tal como la envía la
+ * interfaz.
+ */
+export interface BloqueEntrada {
+    "diaSemana": number;
+    "inicioMin": number;
+    "duracionMin": number;
+    "descansoMin": number;
+    "descansoEnMin": number;
+    "modalidad": domain$0.ModalidadBloque;
+    "aulaId": string | null;
+}
+
+/**
  * CicloConEstado es un ciclo con su situación respecto a la fecha de hoy.
  */
 export interface CicloConEstado {
@@ -39,6 +53,13 @@ export interface CicloEntrada {
     "duracion": string;
     "fechaInicio": string;
     "fechaFin": string;
+
+    /**
+     * AceptarColisiones declara que el usuario sabe que las fechas nuevas
+     * dejan clases del mismo profesor pisándose y que lo resolverá después.
+     * Solo hace falta cuando el backend lo pide (ver Actualizar).
+     */
+    "aceptarColisiones": boolean;
 }
 
 /**
@@ -106,13 +127,72 @@ export interface Exportacion {
 }
 
 /**
- * FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal y
- * sus grupos de los ciclos que no han terminado.
+ * FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal,
+ * sus grupos de los ciclos que no han terminado y las colisiones sin resolver
+ * que tenga (clases suyas que se pisan).
  */
 export interface FichaDeProfesor {
     "profesor": domain$0.Profesor;
     "carga": scheduling$0.CargaSemanal;
     "grupos": scheduling$0.ResumenDeGrupo[] | null;
+    "colisiones": scheduling$0.Colision[] | null;
+}
+
+/**
+ * FiltroGrupos limita el listado global de grupos. Los campos vacíos no filtran.
+ */
+export interface FiltroGrupos {
+    "texto": string;
+    "sedeId": string;
+    "materiaId": string;
+    "profesorId": string;
+
+    /**
+     * CicloID es un ciclo concreto; si se deja vacío decide Vigentes.
+     */
+    "cicloId": string;
+
+    /**
+     * Vigentes deja solo los grupos de los ciclos que no han terminado.
+     */
+    "vigentes": boolean;
+
+    /**
+     * Dia es un día de la semana (1 = lunes); con 0 no filtra.
+     */
+    "dia": number;
+}
+
+/**
+ * GrupoEnLista es un grupo de la lista global.
+ */
+export interface GrupoEnLista {
+    "resumen": scheduling$0.ResumenDeGrupo;
+
+    /**
+     * Aulas son los nombres de las aulas que usa el grupo.
+     */
+    "aulas": string[] | null;
+}
+
+/**
+ * GrupoEntrada son los campos editables de un grupo con su horario completo.
+ * Al editar, el horario se reemplaza por el que venga aquí.
+ */
+export interface GrupoEntrada {
+    "sedeId": string;
+    "cicloId": string;
+    "materiaId": string;
+    "profesorId": string | null;
+    "nombre": string;
+    "notas": string;
+    "bloques": BloqueEntrada[] | null;
+
+    /**
+     * ConfirmarTraslado indica que el usuario aceptó las clases en sedes
+     * distintas demasiado seguidas, tras ver el aviso.
+     */
+    "confirmarTraslado": boolean;
 }
 
 /**
@@ -162,6 +242,27 @@ export interface ProfesorEntrada {
     "rfc": string;
     "email": string;
     "telefonos": string[] | null;
+}
+
+/**
+ * RevisionEnVivo es el resultado de revisar un horario mientras se edita: lo
+ * que impide guardarlo, lo que solo avisa y las clases que el profesor ya
+ * tiene, para dibujar la vista previa de la semana.
+ */
+export interface RevisionEnVivo {
+    "revision": scheduling$0.Revision;
+
+    /**
+     * Semana son las clases que el profesor ya tiene, en todas las sedes y en
+     * los ciclos que se solapan con el del grupo. Vacío si no tiene profesor.
+     */
+    "semana": scheduling$0.BloqueExistente[] | null;
+
+    /**
+     * MaximoHoras y MargenEntreSedesMin son los ajustes con que se revisó.
+     */
+    "maximoHoras": number;
+    "margenEntreSedesMin": number;
 }
 
 /**

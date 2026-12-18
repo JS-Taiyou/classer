@@ -5,6 +5,7 @@ import * as AppService from "./appservice.js";
 import * as AulasService from "./aulasservice.js";
 import * as CiclosService from "./ciclosservice.js";
 import * as ConfiguracionService from "./configuracionservice.js";
+import * as GruposService from "./gruposservice.js";
 import * as MateriasService from "./materiasservice.js";
 import * as ProfesoresService from "./profesoresservice.js";
 import * as SedesService from "./sedesservice.js";
@@ -13,6 +14,7 @@ export {
     AulasService,
     CiclosService,
     ConfiguracionService,
+    GruposService,
     MateriasService,
     ProfesoresService,
     SedesService
@@ -20,15 +22,20 @@ export {
 
 export type {
     AulaEntrada,
+    BloqueEntrada,
     CicloConEstado,
     CicloEntrada,
     ConfiguracionEntrada,
     EstadoConexion,
     Exportacion,
     FichaDeProfesor,
+    FiltroGrupos,
+    GrupoEnLista,
+    GrupoEntrada,
     MateriaEnLista,
     MateriaEntrada,
     ProfesorEnLista,
     ProfesorEntrada,
+    RevisionEnVivo,
     SedeEntrada
 } from "./models.js";

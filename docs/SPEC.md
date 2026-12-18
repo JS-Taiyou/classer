@@ -4,7 +4,9 @@ Aplicación de escritorio que asiste en la asignación de horarios de profesores
 
 - **Estado:** andamiaje construido; Sedes y Aulas funcionales; configuración
   global, consulta de ciclos y exporte a Excel; datos de demostración;
-  Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado.
+  Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado; abrir y
+  editar grupos con el editor de horario, la revisión en vivo y la lista de
+  grupos; colisiones sin resolver, con su aviso en todas las vistas generales.
 - **Última actualización:** 2026-12-18.
 
 Este documento es la fuente de verdad de *qué* debe hacer Classer. *Cómo* está
@@ -160,7 +162,7 @@ Periodicidad   [ Lun–Vie ] [ Lun–Sáb ] [ Sáb ] [ Personalizado ]
 ┌ Lunes ──────────────────────────────────────────────────────────────┐
 │ Inicio [ 7:00 ]  Duración ●━━━━━━━━━━○━━━━  5 h   (30 min – 10 h)  │
 │ Descanso ( ●)  ●━━━━━○━━━━━━━━  30 min   (5 – 120 min)             │
-│ Tomado a los ●━━━━━━━○━━━━━━━━  2 h 30 de clase                   │
+│ Tras ●━━━━━━━○━━━━━━━━  2 h 30 de clase                           │
 │ ▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░▓▓▓▓▓▓▓▓▓▓▓▓▓  7:00 – 8:30 clase · 8:30 – 9:00  │
 │                                  descanso · 9:00 – 10:30 clase     │
 │ [Aplicar a todos los días]                       5 h clase + 30 min │
@@ -173,9 +175,16 @@ Periodicidad   [ Lun–Vie ] [ Lun–Sáb ] [ Sáb ] [ Personalizado ]
 - **Posición del descanso:** deslizador en "minutos de clase transcurridos",
   entre 15 y (duración − descanso − 15). Se propone la mitad de la clase.
 - **Aplicar a todos los días** copia la fila a los demás días activos.
-- **Modalidad y aula:** global para el grupo, o por día.
+- **Modalidad y aula:** global para el grupo, o por día. El aula por día
+  necesita una fila por día: encender «Aula distinta por día» enciende también
+  «Duración distinta por día», y este no se puede apagar mientras aquella siga
+  encendida (se explica junto al interruptor).
+- Siempre queda al menos un día activo.
+- Si una clase se saldría del día al cambiar la hora de inicio, se acorta para
+  terminar a las 24:00 en lugar de cruzar la medianoche.
 - **Vista previa semanal** bajo el editor, con las clases que el profesor ya
-  tiene y las colisiones en rojo.
+  tiene y las colisiones en rojo. En pantallas muy anchas va a la derecha y se
+  queda fija mientras se baja por el editor.
 
 ## 6. Ciclos
 
@@ -226,6 +235,23 @@ defecto). Por ejemplo: de 10:00 a 12:00 en una sede y de 12:00 a 13:00 en otra.
 No se descuenta tiempo de traslado de ningún sitio: el usuario decide si
 continúa. Dos clases que ya se pisan no generan este aviso (son un conflicto).
 
+**Colisiones sin resolver.** Una *colisión* es un choque ya guardado: dos o
+más clases del mismo profesor que se pisan el mismo día y cuyos ciclos se
+solapan. Al abrir o editar un grupo no puede quedar ninguna, porque el choque
+bloquea guardar. Sí puede aparecer al **cambiar las fechas de un ciclo** que ya
+tiene grupos, cuando con ellas el ciclo pasa a solaparse con otro:
+
+- El cambio **se bloquea**. El diálogo muestra, por profesor, las clases que
+  se pisarían, con día, hora, grupo, sede y ciclo.
+- Con el check **«Sé que esto ocasiona problemas pero lo solucionaré más
+  tarde»** el ciclo se guarda y las colisiones quedan como *sin resolver*.
+  Cambiar solo el nombre, o unas fechas que no pisan nada nuevo, no lo pide.
+- El aviso de colisiones sin resolver (§9.10) se mantiene en todas las vistas
+  generales hasta que se corrigen: editando alguno de los grupos implicados o
+  devolviendo al ciclo sus fechas.
+- Si varias clases se pisan en cadena (A pisa a B y B pisa a C), cuentan como
+  una sola colisión, con todas sus clases.
+
 **Quién manda:** el backend valida al guardar y es la autoridad. La interfaz
 avisa en vivo mientras se edita.
 
@@ -271,20 +297,30 @@ datos.
 - Cada sede abre su **ficha**, con los botones **Abrir grupo** y **Calendario**
   y las pestañas **Aulas** y **Grupos**. Los ciclos no están aquí porque son
   globales (ver §9.7).
-- **Abrir grupo vive aquí**, porque los grupos dependen de la sede.
+- **Abrir grupo vive aquí**, porque los grupos dependen de la sede. El botón
+  está en la cabecera de la ficha y en cada fila de la lista de sedes.
+- La pestaña **Grupos** lista los del ciclo que se elija (por defecto el activo
+  y, si hoy no hay ninguno, el último que terminó) y permite editarlos y
+  borrarlos.
 - No se puede borrar una sede con aulas o grupos: se explica qué lo impide.
 
 ### 9.3 Abrir grupo
 
-1. **Datos:** materia, profesor, nombre del grupo (sugerido `Materia – G n`) y
+1. **Datos:** materia, profesor (opcional: «Sin asignar»), nombre del grupo
+   (sugerido `Materia – G n`, que se actualiza hasta que se escribe a mano) y
    el ciclo.
 2. El ciclo aparece **en gris** con el preseleccionado. Una **palomita** lo
-   convierte en un selector; junto a él, un botón **Nuevo ciclo** por si ninguno
-   sirve.
+   convierte en selector; junto a él, un botón **Nuevo ciclo** por si ninguno
+   sirve: el ciclo que se cree queda elegido para el grupo. Al **editar** un
+   grupo el ciclo es un selector desde el principio.
 3. **Horario:** el editor de §5.1, con la vista previa y las colisiones.
 4. **Aula:** global o por día.
 
-Guardar queda deshabilitado mientras haya una colisión de profesor.
+Guardar queda deshabilitado mientras haya una colisión de profesor, una clase
+inválida o el profesor quede por encima de su máximo de horas, y junto a los
+botones se dice por qué. El aula ocupada y los traslados solo avisan y no
+impiden guardar. Al guardar manda el backend: si hay traslados sin confirmar,
+pide confirmar y luego guarda.
 
 ### 9.4 Profesores
 
@@ -298,6 +334,8 @@ salvo los teléfonos.
   en H3; desde H1 la ficha trae los datos del profesor, las horas por semana con
   su desglose por materia, las sedes y sus grupos de los ciclos que no han
   terminado, agrupados por ciclo.
+- Si tiene **colisiones sin resolver** (§7), la ficha lo dice arriba, en rojo,
+  con cada choque y sus clases (§9.10).
 
 ### 9.5 Materias
 
@@ -307,7 +345,15 @@ salvo los teléfonos.
 ### 9.6 Grupos
 
 - Lista global con búsqueda y filtros rápidos (sede, materia, profesor, ciclo,
-  día). Botón **Ver calendario**.
+  día). Botón **Ver calendario**. Por defecto muestra los grupos de los ciclos
+  que no han terminado; «Todos los ciclos» muestra también los anteriores.
+- Cada grupo abre su **ficha**: horario semanal en una tabla (día, horario con
+  el descanso, modalidad, aula, duración) y sus datos, con enlaces a la sede,
+  el ciclo, la materia y el profesor. Botones Editar, Ver calendario y
+  Eliminar.
+- Se puede editar todo un grupo menos la sede (el grupo nace en una sede; para
+  cambiarlo de sede hay que volver a abrirlo), incluido el ciclo. El borrado se
+  pide confirmar y se lleva el horario.
 
 ### 9.7 Ciclos
 
@@ -323,6 +369,9 @@ Son globales: una sola lista para toda la institución.
   (§6) cada vez que cambian; la que el usuario escribe a mano se respeta hasta
   entonces. Al editar, la fecha guardada cuenta como escrita a mano.
 - **Exportar a Excel** en cada fila (ver §9.9).
+- Si unas fechas nuevas dejan clases del mismo profesor pisándose, el guardado
+  se bloquea y el diálogo las explica; con un check se acepta y quedan como
+  colisiones sin resolver (§7).
 
 ### 9.8 Configuración
 
@@ -344,16 +393,36 @@ El libro tiene **una hoja por sede** y una última hoja de **Profesores**:
 - **Hoja de sede:** un grupo por fila, con `Grupo`, `Materia`, `Profesor` y una
   columna por día de lunes a domingo. Cada celda trae el horario (`10:00–12:00`)
   y, debajo, el aula (o "A distancia") y el descanso si lo hay. Un grupo con dos
-  reuniones el mismo día las muestra las dos. La última columna son las horas
-  de clase por semana, y al pie va el total de la sede. Se ordena por materia y
-  luego por grupo.
+  reuniones el mismo día las muestra las dos. La última columna, **Horas de
+  clase**, son las horas semanales del grupo, y al pie va el total de la sede.
+  Se ordena por materia y luego por grupo.
 - **Hoja de Profesores:** todos los profesores, con correo, teléfonos, las sedes
-  y los grupos que tienen en ese ciclo y sus **horas de clase por semana**. Los
-  que no tienen grupos aparecen con 0.
+  y los grupos que tienen en ese ciclo y la columna **Total de horas asignadas**
+  (sus horas de clase por semana del ciclo). Los que no tienen grupos aparecen
+  con 0.
 
 Los descansos no cuentan como horas de clase, igual que en el resto de la app.
 El RFC no se exporta: es un dato fiscal que no hace falta para repartir
 horarios.
+
+### 9.10 Aviso de colisiones sin resolver
+
+Mientras haya colisiones sin resolver (§7), todas las vistas generales —los
+listados de sedes, profesores, materias, ciclos y grupos, y el calendario—
+llevan una franja de aviso bajo el encabezado: **«N colisiones sin resolver»**,
+qué significa y un botón **Solucionar**.
+
+- El botón abre un modal con un listado de **profesores** en esa situación:
+  cuántas tiene cada uno y una muestra de sus choques (día y hora en rojo,
+  grupos, sedes y ciclos).
+- Cada profesor lleva directo a **su ficha**. Hasta que exista el calendario
+  (H3), la ficha muestra arriba, en rojo, cada colisión con sus clases, y cada
+  clase lleva a editar su grupo. Con el calendario, este pinta en rojo las dos
+  o más clases que compiten por el mismo horario (§11).
+- El aviso se actualiza al cambiar de página y al guardar un ciclo o borrar un
+  grupo; desaparece cuando se corrige la última colisión.
+- No aparece en fichas, formularios, ni en Configuración ni en Búsqueda
+  avanzada.
 
 ## 10. Búsqueda
 
@@ -385,6 +454,9 @@ calendario**.
 - Color por materia, con la opción de colorear por profesor o por sede.
 - Cada bloque muestra grupo, profesor y sede o aula; el descanso se distingue
   dentro del bloque.
+- Las clases de una **colisión sin resolver** (§7) se pintan claramente en
+  **rojo**: las dos o más que compiten por el mismo horario se reconocen de
+  un vistazo.
 - Selector de ciclo (para ver el historial) y filtros compuestos.
 
 Se llega a él desde el detalle del profesor, desde **Calendario** en la ficha de
@@ -424,24 +496,40 @@ Además de lo previsto:
 - El color y el código de la materia son opcionales; el color se valida.
 - El borrado bloqueado explica cuántos grupos lo impiden, en las tres entidades.
 
-### H2 — Abrir grupo y editor de horario
+### H2 — Abrir grupo y editor de horario ✓ hecho
 
 - Formulario de §9.3, con el ciclo en gris y la palomita.
 - Editor de §5.1: duración distinta por día, descansos distintos y posición.
 - Detección de conflictos en vivo y mensaje de §7.1.
 - Máximo de horas (bloquea) y aviso de traslado entre sedes (pide confirmar).
-  La lógica ya existe y está probada; falta conectarla al guardar.
 - Aceptación: **no** se puede guardar un grupo que pise a otra clase del
   profesor; se puede con un hueco entre clases; el mensaje nombra al grupo, la
   materia y la sede; el mismo horario sí se acepta en un ciclo que no se solapa;
   un grupo que deje al profesor por encima de su máximo no se guarda; dos
   clases pegadas en sedes distintas avisan y, al confirmar, sí se guardan.
 
+Además de lo previsto:
+
+- El aviso de aula ocupada, que solo avisa, con el grupo que la usa.
+- Lista global de grupos con filtros, ficha del grupo y edición, y la pestaña
+  **Grupos** de la sede.
+- «Nuevo ciclo» desde el formulario del grupo.
+- Un resumen de la revisión (máximo del profesor, choques, traslados, aulas)
+  junto a la vista previa.
+- La revisión en vivo excluye al propio grupo cuando se está editando.
+- **Colisiones sin resolver** (§7 y §9.10): cambiar las fechas de un ciclo se
+  bloquea si deja clases del mismo profesor pisándose; con el check se guarda
+  y queda el aviso en todas las vistas generales, con el listado de profesores
+  y las clases en rojo en la ficha de cada uno.
+
 ### H3 — Calendarios
 
 - Componente de §11 y sus entradas desde profesor, sede y materia.
+- En el calendario del profesor, las clases de una colisión sin resolver se
+  pintan en rojo (§11); sustituye a la lista en rojo de la ficha.
 - Aceptación: el calendario del profesor colorea por materia y suma bien las
-  horas; el de una sede y el de una materia muestran sus grupos en 7 días.
+  horas; el de una sede y el de una materia muestran sus grupos en 7 días; con
+  colisiones sin resolver, las clases que compiten se distinguen en rojo.
 
 ### H4 — Búsqueda avanzada
 
@@ -554,4 +642,6 @@ concepto; si no, no.
 
 Ya resueltas (2026-12-18): el máximo de horas existe, es global y bloquea (§7);
 el tiempo de traslado no se descuenta, solo se avisa (§7); los ciclos son
-globales (§6).
+globales (§6); al cambiar las fechas de un ciclo que deja clases pisándose se
+bloquea, y con un check se acepta y queda el aviso de colisiones sin resolver
+(§7 y §9.10).

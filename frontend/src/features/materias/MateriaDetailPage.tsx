@@ -1,12 +1,7 @@
 import { useState } from "react"
 import { ArrowLeftIcon, BookOpenIcon, CalendarDaysIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
-import {
-  CiclosService,
-  etiquetaEstado,
-  MateriasService,
-  type CicloConEstado,
-} from "@/lib/api"
+import { CiclosService, cicloParaVerGrupos, etiquetaEstado, MateriasService } from "@/lib/api"
 import { agruparPor } from "@/lib/listas"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
@@ -29,16 +24,6 @@ const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"> = {
   finalizado: "outline",
 }
 
-// cicloInicial es el ciclo que se muestra al abrir la materia: el que se toma
-// por defecto si está activo; si hoy no hay ninguno activo, el último que
-// terminó, que es donde están sus grupos más recientes.
-function cicloInicial(ciclos: CicloConEstado[]): string {
-  const porDefecto = ciclos.find((c) => c.porDefecto)
-  if (porDefecto?.estado === "activo") return porDefecto.ciclo.id
-  const ultimoTerminado = ciclos.find((c) => c.estado === "finalizado")
-  return ultimoTerminado?.ciclo.id ?? porDefecto?.ciclo.id ?? ""
-}
-
 // MateriaDetailPage es la ficha de una materia: sus datos y sus grupos por
 // sede, ciclo por ciclo. El calendario llega en un hito posterior.
 export function MateriaDetailPage() {
@@ -55,7 +40,7 @@ export function MateriaDetailPage() {
 
   const materia = datos?.[0] ?? null
   const ciclos = datos?.[1] ?? []
-  const cicloId = cicloElegido ?? cicloInicial(ciclos)
+  const cicloId = cicloElegido ?? cicloParaVerGrupos(ciclos)
   const grupos = useCarga(
     () => (cicloId === "" ? Promise.resolve([]) : MateriasService.Grupos(id, cicloId)),
     [id, cicloId],

@@ -6,6 +6,40 @@
 import * as domain$0 from "../domain/models.js";
 
 /**
+ * AdvertenciaTraslado señala dos clases del mismo profesor, el mismo día, en
+ * sedes distintas y tan seguidas que no daría tiempo a trasladarse de una a la
+ * otra. No impide guardar: el usuario decide si continúa.
+ */
+export interface AdvertenciaTraslado {
+    /**
+     * IndiceBloque es la posición del bloque candidato dentro de la lista recibida.
+     */
+    "indiceBloque": number;
+    "diaSemana": number;
+
+    /**
+     * HolguraMin son los minutos libres entre una clase y la otra.
+     */
+    "holguraMin": number;
+    "con": BloqueExistente;
+}
+
+/**
+ * BloqueExistente es un bloque ya guardado, acompañado de los datos de su
+ * grupo para poder explicar un conflicto en la interfaz.
+ */
+export interface BloqueExistente {
+    "bloque": domain$0.BloqueHorario;
+    "grupoId": string;
+    "grupoNombre": string;
+    "materiaNombre": string;
+    "sedeId": string;
+    "sedeNombre": string;
+    "profesorId": string | null;
+    "aulaId": string | null;
+}
+
+/**
  * CargaSemanal es lo que un profesor tiene asignado cada semana.
  */
 export interface CargaSemanal {
@@ -29,6 +63,77 @@ export interface CargaSemanal {
      * Sedes son los nombres de las sedes donde imparte.
      */
     "sedes": string[] | null;
+}
+
+/**
+ * ClaseEnColision es una clase ya guardada que compite por su horario con otra
+ * del mismo profesor.
+ */
+export interface ClaseEnColision {
+    "bloqueId": string;
+    "grupoId": string;
+    "grupoNombre": string;
+    "materiaNombre": string;
+    "materiaColor": string;
+    "cicloId": string;
+    "cicloNombre": string;
+    "sedeId": string;
+    "sedeNombre": string;
+
+    /**
+     * Inicio y Fin son el tramo ocupado, descanso incluido.
+     */
+    "inicio": number;
+    "fin": number;
+}
+
+/**
+ * Colision es un choque ya guardado: dos o más clases del mismo profesor que
+ * se pisan el mismo día y cuyos ciclos se solapan.
+ */
+export interface Colision {
+    "profesorId": string;
+    "profesorNombres": string;
+    "profesorApellidos": string;
+    "diaSemana": number;
+
+    /**
+     * Inicio y Fin abarcan todas las clases que compiten.
+     */
+    "inicio": number;
+    "fin": number;
+    "clases": ClaseEnColision[] | null;
+}
+
+/**
+ * Conflicto describe el solape entre un bloque candidato y uno existente.
+ */
+export interface Conflicto {
+    /**
+     * IndiceBloque es la posición del bloque candidato dentro de la lista recibida.
+     */
+    "indiceBloque": number;
+    "diaSemana": number;
+    "inicio": number;
+    "fin": number;
+    "con": BloqueExistente;
+}
+
+/**
+ * ExcesoHoras describe el caso en que un horario deja a un profesor por encima
+ * de su máximo de horas de clase por semana.
+ */
+export interface ExcesoHoras {
+    /**
+     * TotalMin es la mayor carga semanal que le quedaría en el ciclo, descansos
+     * aparte, sumando todas las sedes.
+     */
+    "totalMin": number;
+
+    /**
+     * MaximoMin es el tope configurado, en minutos.
+     */
+    "maximoMin": number;
 }
 
 /**
@@ -66,4 +171,51 @@ export interface ResumenDeGrupo {
      * Minutos son los de clase por semana, descansos aparte.
      */
     "minutos": number;
+}
+
+/**
+ * ResumenHoras totaliza los minutos de un conjunto de bloques.
+ */
+export interface ResumenHoras {
+    "claseMin": number;
+    "descansoMin": number;
+}
+
+/**
+ * Revision es el resultado de revisar el horario de un grupo antes de
+ * guardarlo: lo que impide guardarlo y lo que solo requiere atención. Los
+ * índices de bloque refieren a la lista candidata tal como se recibió.
+ */
+export interface Revision {
+    /**
+     * Errores son los de cada bloque aislado (reglas de §5 del spec).
+     */
+    "errores": domain$0.ErroresValidacion;
+
+    /**
+     * Conflictos son los solapes con clases que el profesor ya tiene en otros
+     * grupos, o entre dos bloques de este mismo grupo. Impiden guardar.
+     */
+    "conflictos": Conflicto[] | null;
+
+    /**
+     * AvisosAula son los solapes con clases que ya usan el aula. Solo advierten.
+     */
+    "avisosAula": Conflicto[] | null;
+
+    /**
+     * ExcesoDeHoras se informa cuando el profesor quedaría, alguna semana del
+     * ciclo, por encima de su máximo. Impide guardar.
+     */
+    "excesoDeHoras": ExcesoHoras | null;
+
+    /**
+     * Traslados son las clases en otra sede demasiado seguidas. Piden confirmar.
+     */
+    "traslados": AdvertenciaTraslado[] | null;
+
+    /**
+     * Horas totaliza el horario candidato.
+     */
+    "horas": ResumenHoras;
 }

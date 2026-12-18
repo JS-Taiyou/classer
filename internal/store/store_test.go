@@ -3,30 +3,25 @@ package store
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/JS-Taiyou/classer/internal/config"
 	"github.com/JS-Taiyou/classer/internal/domain"
+	"github.com/JS-Taiyou/classer/internal/store/storetest"
 	"gorm.io/gorm"
 )
 
 // tiendaDePrueba abre la base de datos de pruebas indicada en CLASSER_TEST_DSN
 // o, si no está definida, en la configuración local (database.dsnPruebas).
 // Deja el esquema limpio y recién migrado. Si no hay base de pruebas, omite el test.
+//
+// Solo se llama una vez por test: mientras dura, la base queda reservada para
+// ese test (ver storetest.Reservar).
 func tiendaDePrueba(t *testing.T) *Store {
 	t.Helper()
 
-	dsn := os.Getenv("CLASSER_TEST_DSN")
-	if dsn == "" {
-		if cfg, err := config.Cargar(); err == nil {
-			dsn = cfg.Database.DSNPruebas
-		}
-	}
-	if dsn == "" {
-		t.Skip("no hay base de datos de pruebas: define CLASSER_TEST_DSN o database.dsnPruebas en la configuración local")
-	}
+	dsn := storetest.DSNDePruebas(t)
+	storetest.Reservar(t, dsn)
 
 	st, err := Abrir(dsn)
 	if err != nil {

@@ -6,14 +6,35 @@ import {
   AulasService,
   ConfiguracionService,
   CiclosService,
+  GruposService,
   MateriasService,
   ProfesoresService,
   SedesService,
 } from "../../bindings/github.com/JS-Taiyou/classer"
-import { DuracionCiclo, EstadoCiclo } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+import type { CicloConEstado } from "../../bindings/github.com/JS-Taiyou/classer"
+import { DuracionCiclo, EstadoCiclo, ModalidadBloque } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+import type { Revision } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
+import type { Colision } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 
-export { AppService, AulasService, ConfiguracionService, CiclosService, MateriasService, ProfesoresService, SedesService, DuracionCiclo, EstadoCiclo }
+export {
+  AppService,
+  AulasService,
+  ConfiguracionService,
+  CiclosService,
+  GruposService,
+  MateriasService,
+  ProfesoresService,
+  SedesService,
+  DuracionCiclo,
+  EstadoCiclo,
+  ModalidadBloque,
+}
 export type {
+  BloqueEntrada,
+  GrupoEnLista,
+  GrupoEntrada,
+  FiltroGrupos,
+  RevisionEnVivo,
   AulaEntrada,
   CicloConEstado,
   CicloEntrada,
@@ -27,8 +48,31 @@ export type {
   ProfesorEntrada,
   SedeEntrada,
 } from "../../bindings/github.com/JS-Taiyou/classer"
-export type { Aula, Ciclo, Configuracion, Materia, Profesor, Sede } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
-export type { CargaSemanal, HorasPorMateria, ResumenDeGrupo } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
+export type {
+  Aula,
+  BloqueHorario,
+  Ciclo,
+  Configuracion,
+  ErrorCampo,
+  Grupo,
+  GrupoDetalle,
+  Materia,
+  Profesor,
+  Sede,
+} from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
+export type {
+  AdvertenciaTraslado,
+  BloqueExistente,
+  CargaSemanal,
+  ClaseEnColision,
+  Colision,
+  Conflicto,
+  ExcesoHoras,
+  HorasPorMateria,
+  ResumenDeGrupo,
+  ResumenHoras,
+  Revision,
+} from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 
 // DURACIONES_CICLO lista las duraciones en el orden en que se muestran.
 // Debe coincidir con domain.DuracionesCiclo en Go.
@@ -66,6 +110,17 @@ export function etiquetaEstado(estado: EstadoCiclo | string): string {
   }
 }
 
+// cicloParaVerGrupos es el ciclo que se muestra al abrir una lista de grupos:
+// el que se toma por defecto si está activo; si hoy no hay ninguno activo, el
+// último que terminó, que es donde están los grupos más recientes. Vacío si no
+// hay ciclos.
+export function cicloParaVerGrupos(ciclos: CicloConEstado[]): string {
+  const porDefecto = ciclos.find((c) => c.porDefecto)
+  if (porDefecto?.estado === EstadoCiclo.CicloActivo) return porDefecto.ciclo.id
+  const ultimoTerminado = ciclos.find((c) => c.estado === EstadoCiclo.CicloFinalizado)
+  return ultimoTerminado?.ciclo.id ?? porDefecto?.ciclo.id ?? ""
+}
+
 export interface ErrorDeCampo {
   campo: string
   mensaje: string
@@ -79,21 +134,39 @@ export type TipoError =
   | "noEncontrado"
   | "sinConexion"
   | "referenciaInvalida"
+  | "conflicto"
+  | "confirmacion"
+  | "colisiones"
   | "interno"
 
 // ErrorApi es el error del backend ya interpretado: trae el tipo, el mensaje y
-// los detalles (errores por campo, o qué depende de lo que se quiso borrar).
+// los detalles (errores por campo, qué depende de lo que se quiso borrar, la
+// revisión completa de un horario que no se pudo guardar o las colisiones que
+// dejarían unas fechas de ciclo).
 export class ErrorApi extends Error {
   readonly tipo: TipoError
   readonly errores: ErrorDeCampo[]
   readonly uso: Record<string, number>
+  // revision solo viene con los tipos conflicto y confirmacion.
+  readonly revision: Revision | null
+  // colisiones solo viene con el tipo colisiones.
+  readonly colisiones: Colision[] | null
 
-  constructor(tipo: TipoError, mensaje: string, errores: ErrorDeCampo[] = [], uso: Record<string, number> = {}) {
+  constructor(
+    tipo: TipoError,
+    mensaje: string,
+    errores: ErrorDeCampo[] = [],
+    uso: Record<string, number> = {},
+    revision: Revision | null = null,
+    colisiones: Colision[] | null = null,
+  ) {
     super(mensaje)
     this.name = "ErrorApi"
     this.tipo = tipo
     this.errores = errores
     this.uso = uso
+    this.revision = revision
+    this.colisiones = colisiones
   }
 
   // erroresPorCampo devuelve el primer mensaje de cada campo, listo para pintar.
@@ -116,7 +189,14 @@ export function aErrorApi(e: unknown): ErrorApi {
     try {
       const dato = JSON.parse(texto.slice(inicio))
       if (typeof dato.tipo === "string") {
-        return new ErrorApi(dato.tipo, dato.mensaje ?? texto, dato.errores ?? [], dato.uso ?? {})
+        return new ErrorApi(
+          dato.tipo,
+          dato.mensaje ?? texto,
+          dato.errores ?? [],
+          dato.uso ?? {},
+          dato.revision ?? null,
+          dato.colisiones ?? null,
+        )
       }
     } catch {
       // No era JSON: cae al caso general.

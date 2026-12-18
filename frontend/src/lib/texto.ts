@@ -30,6 +30,13 @@ export function formatearHora(minutos: number): string {
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`
 }
 
+// horaDeInput da la hora como la exige un campo de hora (input type="time"):
+// "08:00", con el cero a la izquierda; sin él el campo se ve vacío.
+export function horaDeInput(minutos: number): string {
+  const m = ((minutos % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
+
 // fechaDeHoy es la fecha local de hoy como AAAA-MM-DD, el formato que usan los
 // campos de fecha y el backend.
 export function fechaDeHoy(): string {

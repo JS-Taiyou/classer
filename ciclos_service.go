@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
@@ -69,6 +71,10 @@ type CicloEntrada struct {
 	Duracion    string `json:"duracion"`
 	FechaInicio string `json:"fechaInicio"`
 	FechaFin    string `json:"fechaFin"`
+	// AceptarColisiones declara que el usuario sabe que las fechas nuevas
+	// dejan clases del mismo profesor pisándose y que lo resolverá después.
+	// Solo hace falta cuando el backend lo pide (ver Actualizar).
+	AceptarColisiones bool `json:"aceptarColisiones"`
 }
 
 // aCiclo convierte la entrada en el modelo, ya normalizado.
@@ -116,7 +122,9 @@ func (s *CiclosService) Crear(entrada CicloEntrada) (domain.Ciclo, error) {
 	return ciclo, nil
 }
 
-// Actualizar guarda los campos editables de un ciclo existente.
+// Actualizar guarda los campos editables de un ciclo existente. Si las fechas
+// nuevas hacen que clases del mismo profesor se pisan, no guarda hasta que la
+// entrada traiga AceptarColisiones (ver revisarColisionesDeCiclo).
 func (s *CiclosService) Actualizar(id string, entrada CicloEntrada) (domain.Ciclo, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
@@ -129,11 +137,80 @@ func (s *CiclosService) Actualizar(id string, entrada CicloEntrada) (domain.Cicl
 	ciclo.ID = id
 	ctx, cancel := contextoDeLlamada()
 	defer cancel()
-	if err := st.ActualizarCiclo(ctx, &ciclo); err != nil {
+	// La revisión y el guardado van juntos: contra una base en la red, otro
+	// usuario podría cambiar un horario entre una cosa y la otra.
+	err = st.EnTransaccion(ctx, func(tx *store.Store) error {
+		if err := revisarColisionesDeCiclo(ctx, tx, ciclo, entrada.AceptarColisiones); err != nil {
+			return err
+		}
+		return tx.ActualizarCiclo(ctx, &ciclo)
+	})
+	if err != nil {
 		return domain.Ciclo{}, errorAPI(err)
 	}
 	guardado, err := st.ObtenerCiclo(ctx, id)
 	return guardado, errorAPI(err)
+}
+
+// revisarColisionesDeCiclo mira si las fechas nuevas de un ciclo hacen que dos
+// clases del mismo profesor, que hasta ahora no se pisaban, empiecen a
+// pisarse. Solo pueden ser una clase de un grupo de este ciclo con la de otro
+// ciclo que ahora le solape: los demás ciclos no cambian. Si hay choques
+// nuevos, devuelve un error de tipo colisiones con su detalle, salvo que el
+// usuario ya haya aceptado que lo resolverá después.
+func revisarColisionesDeCiclo(ctx context.Context, st *store.Store, nuevo domain.Ciclo, aceptar bool) error {
+	actual, err := st.ObtenerCiclo(ctx, nuevo.ID)
+	if err != nil {
+		if errors.Is(err, store.ErrNoEncontrado) {
+			return &ErrorAPI{Tipo: tipoNoEncontrado, Mensaje: "Este ciclo ya no existe. Puede que otro usuario lo haya borrado."}
+		}
+		return err
+	}
+	if actual.FechaInicio == nuevo.FechaInicio && actual.FechaFin == nuevo.FechaFin {
+		return nil
+	}
+	delCiclo, err := st.GruposDeCiclo(ctx, nuevo.ID)
+	if err != nil || len(delCiclo) == 0 {
+		return err
+	}
+	// Un ciclo sin grupos con profesor no puede dejar nada pisándose.
+	ids := make([]string, 0, len(delCiclo))
+	vistos := map[string]bool{}
+	for _, grupo := range delCiclo {
+		if id := grupo.Grupo.ProfesorID; id != nil && *id != "" && !vistos[*id] {
+			vistos[*id] = true
+			ids = append(ids, *id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	// Todos los grupos de esos profesores, los de este ciclo incluidos.
+	grupos, err := st.GruposDeProfesores(ctx, ids)
+	if err != nil {
+		return err
+	}
+	esDelCiclo := func(grupo domain.GrupoDetalle) bool { return grupo.Grupo.CicloID == nuevo.ID }
+	antes := scheduling.ColisionesExistentes(grupos, esDelCiclo)
+	for i := range grupos {
+		if esDelCiclo(grupos[i]) {
+			grupos[i].Ciclo = nuevo
+		}
+	}
+	nuevas := scheduling.ColisionesNuevas(antes, scheduling.ColisionesExistentes(grupos, esDelCiclo))
+	if len(nuevas) == 0 || aceptar {
+		return nil
+	}
+	plural := "colisiones"
+	if len(nuevas) == 1 {
+		plural = "colisión"
+	}
+	return &ErrorAPI{
+		Tipo: tipoColisiones,
+		Mensaje: fmt.Sprintf("Con estas fechas, %d clases del mismo profesor se pisan: habría %d %s sin resolver. Corrige el horario o marca que lo resolverás después.",
+			scheduling.CuentaClases(nuevas), len(nuevas), plural),
+		Colisiones: nuevas,
+	}
 }
 
 // Eliminar borra un ciclo que ya no tiene grupos.
