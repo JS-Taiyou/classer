@@ -101,3 +101,7 @@ Sin ella, esos tests se omiten.
 - `frontend/src/features`: una carpeta por área funcional.
 - `frontend/bindings`: generado por Wails; no se edita a mano.
 - `.agents/skills`: skills para agentes (`shadcn` y `ui-sdk`).
+
+## Licencia
+
+MIT. El texto completo está en [`LICENSE`](LICENSE).
