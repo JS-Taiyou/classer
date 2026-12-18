@@ -263,7 +263,20 @@ cuando hace falta la tabla completa con acciones.
 
 Un formulario largo no cabe en un diálogo: Abrir grupo es una página
 (`GrupoFormPage.tsx`) con dos rutas, `/sedes/:sedeId/grupos/nuevo` y
-`/grupos/:id/editar`, que se distinguen por el parámetro de ruta.
+`/grupos/:id/editar`, que se distinguen por el parámetro de ruta. La página es
+la dueña del estado y de guardar; lo que solo se pinta vive en tres piezas
+controladas del mismo directorio, cada una en su archivo:
+
+- `DatosDelGrupo.tsx`: la tarjeta de materia, profesor, ciclo, nombre y notas.
+  Recibe los valores y los errores por campo, y avisa de cada cambio con
+  `alCambiar(campo, valor)`.
+- `RevisionDelHorario.tsx`: la tarjeta lateral con lo que impide guardar, lo
+  que solo avisa y, si no hay nada, la confirmación de que se puede guardar.
+- `DialogoDeTraslados.tsx`: la confirmación de las clases en sedes distintas
+  muy seguidas, que el backend pide al guardar.
+
+El editor y la vista previa son reutilizables y viven en
+`src/components/horario/`.
 
 ### Horarios: cómo se revisan y se guardan
 
