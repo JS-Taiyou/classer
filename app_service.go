@@ -1,9 +1,8 @@
 package main
 
 import (
-	"errors"
-	"fmt"
-	"os"
+	"context"
+	"log/slog"
 	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/config"
@@ -34,7 +33,7 @@ type EstadoConexion struct {
 }
 
 // Estado informa la situación actual de la conexión.
-func (a *AppService) Estado() EstadoConexion {
+func (a *AppService) Estado(ctx context.Context) EstadoConexion {
 	estado := EstadoConexion{}
 	if ruta, err := config.Ruta(); err == nil {
 		estado.RutaConfig = ruta
@@ -49,15 +48,17 @@ func (a *AppService) Estado() EstadoConexion {
 
 	st := a.conexion.obtener()
 	if st == nil {
+		estado.Detalle = "Todavía no se ha configurado la base de datos."
 		if estado.Configurada {
 			estado.Detalle = "No se pudo conectar con la base de datos configurada."
-		} else {
-			estado.Detalle = "Todavía no se ha configurado la base de datos."
+			if motivo := a.conexion.motivoDeFallo(); motivo != "" {
+				estado.Detalle += ": " + motivo
+			}
 		}
 		return estado
 	}
 
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	version, err := st.VersionDelMotor(ctx)
 	if err != nil {
@@ -71,34 +72,24 @@ func (a *AppService) Estado() EstadoConexion {
 
 // ProbarConexion intenta abrir una tienda con la cadena indicada. No la guarda
 // ni reemplaza la conexión activa: solo dice si funciona.
-func (a *AppService) ProbarConexion(dsn string) EstadoConexion {
+func (a *AppService) ProbarConexion(ctx context.Context, dsn string) EstadoConexion {
 	estado := EstadoConexion{}
 	if cfg, err := config.Cargar(); err == nil {
 		estado.Dsn = cfg.DSNDeBaseDeDatos()
 		estado.Configurada = strings.TrimSpace(estado.Dsn) != ""
 	}
-	version, err := probar(dsn)
+	version, err := probar(ctx, dsn)
 	estado.Conectada = err == nil
 	estado.Detalle = version
 	if err != nil {
-		estado.Detalle = mensajeDe(err)
+		estado.Detalle = err.Error()
 	}
 	return estado
 }
 
-// mensajeDe devuelve el texto para mostrar de un error: el mensaje de un
-// ErrorAPI (cuyo Error() es JSON, no pensado para leerse) o el error tal cual.
-func mensajeDe(err error) string {
-	var api *ErrorAPI
-	if errors.As(err, &api) {
-		return api.Mensaje
-	}
-	return err.Error()
-}
-
 // probar abre una tienda temporal y devuelve la versión del servidor, o el
 // motivo del fallo.
-func probar(dsn string) (string, error) {
+func probar(ctx context.Context, dsn string) (string, error) {
 	if strings.TrimSpace(dsn) == "" {
 		return "", &ErrorAPI{Tipo: tipoValidacion, Mensaje: "Escribe la cadena de conexión."}
 	}
@@ -108,7 +99,7 @@ func probar(dsn string) (string, error) {
 	}
 	defer st.Cerrar()
 
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	version, err := st.VersionDelMotor(ctx)
 	if err != nil {
@@ -119,7 +110,7 @@ func probar(dsn string) (string, error) {
 
 // GuardarConexion guarda la cadena de conexión, se conecta con ella, prepara el
 // esquema y la deja como activa.
-func (a *AppService) GuardarConexion(dsn string) (EstadoConexion, error) {
+func (a *AppService) GuardarConexion(ctx context.Context, dsn string) (EstadoConexion, error) {
 	dsn = strings.TrimSpace(dsn)
 	if dsn == "" {
 		return EstadoConexion{}, &ErrorAPI{
@@ -141,7 +132,7 @@ func (a *AppService) GuardarConexion(dsn string) (EstadoConexion, error) {
 	cfg.Database.DSN = dsn
 	if err := config.Guardar(cfg); err != nil {
 		// La conexión ya funciona; no poder recordar el dato no es motivo para fallar.
-		fmt.Fprintln(os.Stderr, "no se pudo guardar la configuración:", err)
+		slog.Warn("no se pudo guardar la configuración", "error", err)
 	}
-	return a.Estado(), nil
+	return a.Estado(ctx), nil
 }

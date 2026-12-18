@@ -1,23 +1,24 @@
 package scheduling
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
 )
 
-// PALETA son los colores con que se distingue lo que no trae color propio:
+// paleta son los colores con que se distingue lo que no trae color propio:
 // profesores, sedes y las materias que no tengan color. Ninguno es rojo:
 // el rojo se reserva para las colisiones.
-var PALETA = []string{
+var paleta = [...]string{
 	"#2563eb", "#16a34a", "#9333ea", "#0891b2", "#d97706", "#db2777",
 	"#4f46e5", "#0d9488", "#b45309", "#7c3aed", "#65a30d", "#c026d3",
 	"#1d4ed8", "#15803d", "#0e7490", "#a16207",
 }
 
-// repartirColores da un color distinto a cada id: el propio si lo trae y, si
-// no, el primero de la paleta que no lleve otro. Los ids van en el orden de la
+// repartirColores da un color a cada id: el propio si lo trae y, si no, el
+// primero de la paleta que no lleve otro. Los ids van en el orden de la
 // leyenda, así que a una misma lista le tocan siempre los mismos.
 func repartirColores(ids []string, propios map[string]string) map[string]string {
 	colores := make(map[string]string, len(ids))
@@ -35,12 +36,12 @@ func repartirColores(ids []string, propios map[string]string) map[string]string 
 		}
 		// Se deja de buscar al dar la vuelta completa: con más ids sin color
 		// que colores, los últimos comparten.
-		for vueltas := 0; vueltas < len(PALETA) && usados[PALETA[siguiente]]; vueltas++ {
-			siguiente = (siguiente + 1) % len(PALETA)
+		for vueltas := 0; vueltas < len(paleta) && usados[paleta[siguiente]]; vueltas++ {
+			siguiente = (siguiente + 1) % len(paleta)
 		}
-		colores[id] = PALETA[siguiente]
-		usados[PALETA[siguiente]] = true
-		siguiente = (siguiente + 1) % len(PALETA)
+		colores[id] = paleta[siguiente]
+		usados[paleta[siguiente]] = true
+		siguiente = (siguiente + 1) % len(paleta)
 	}
 	return colores
 }
@@ -162,12 +163,7 @@ func bloquesEnColisionDe(colisiones []Colision, delCalendario map[string]bool) m
 // las clases que compiten por el horario. Las horas de la leyenda solo cuentan
 // los grupos que pasa el filtro, no las que se dibujan por una colisión.
 func SemanaDe(grupos []domain.GrupoDetalle, colisiones []Colision, demas []domain.GrupoDetalle) Semana {
-	semana := Semana{
-		Clases:      []ClaseDelCalendario{},
-		PorMateria:  []HorasPorMateria{},
-		PorProfesor: []HorasDeProfesor{},
-		Sedes:       []SedeDelCalendario{},
-	}
+	semana := Semana{Clases: []ClaseDelCalendario{}}
 	porMateria := map[string]*HorasPorMateria{}
 	porProfesor := map[string]*HorasDeProfesor{}
 	sedes := map[string]*SedeDelCalendario{}
@@ -199,40 +195,22 @@ func SemanaDe(grupos []domain.GrupoDetalle, colisiones []Colision, demas []domai
 		}
 	}
 
-	// Las listas ya nacen vacías (no nulas): solo se cambian cuando hay algo,
-	// porque Ordenar devuelve nil con una lista vacía.
-	if len(porMateria) > 0 {
-		semana.PorMateria = domain.Ordenar(valores(porMateria), func(h HorasPorMateria) string { return h.Materia.Nombre })
-	}
-	if len(porProfesor) > 0 {
-		semana.PorProfesor = domain.Ordenar(valores(porProfesor), func(h HorasDeProfesor) string { return h.Nombre })
-	}
-	if len(sedes) > 0 {
-		semana.Sedes = domain.Ordenar(valores(sedes), func(s SedeDelCalendario) string { return s.Nombre })
-	}
+	semana.PorMateria = domain.Ordenar(valores(porMateria), func(h HorasPorMateria) string { return h.Materia.Nombre })
+	semana.PorProfesor = domain.Ordenar(valores(porProfesor), func(h HorasDeProfesor) string { return h.Nombre })
+	semana.Sedes = domain.Ordenar(valores(sedes), func(s SedeDelCalendario) string { return s.Nombre })
 
 	// Cada materia usa su color; lo demás, un color de la paleta por entrada
 	// de la leyenda, para que no se confundan dos profesores o dos sedes.
-	idsDeMaterias := make([]string, len(semana.PorMateria))
 	propios := map[string]string{}
-	for i, horas := range semana.PorMateria {
-		idsDeMaterias[i] = horas.Materia.ID
+	for _, horas := range semana.PorMateria {
 		propios[horas.Materia.ID] = horas.Materia.Color
 	}
-	coloresDeMateria := repartirColores(idsDeMaterias, propios)
-	idsDeProfesores := make([]string, len(semana.PorProfesor))
-	for i, horas := range semana.PorProfesor {
-		idsDeProfesores[i] = horas.ProfesorID
-	}
-	coloresDeProfesor := repartirColores(idsDeProfesores, nil)
+	coloresDeMateria := repartirColores(clavesDe(semana.PorMateria, func(h HorasPorMateria) string { return h.Materia.ID }), propios)
+	coloresDeProfesor := repartirColores(clavesDe(semana.PorProfesor, func(h HorasDeProfesor) string { return h.ProfesorID }), nil)
 	for i := range semana.PorProfesor {
 		semana.PorProfesor[i].Color = coloresDeProfesor[semana.PorProfesor[i].ProfesorID]
 	}
-	idsDeSedes := make([]string, len(semana.Sedes))
-	for i, sede := range semana.Sedes {
-		idsDeSedes[i] = sede.SedeID
-	}
-	coloresDeSede := repartirColores(idsDeSedes, nil)
+	coloresDeSede := repartirColores(clavesDe(semana.Sedes, func(s SedeDelCalendario) string { return s.SedeID }), nil)
 	for i := range semana.Sedes {
 		semana.Sedes[i].Color = coloresDeSede[semana.Sedes[i].SedeID]
 	}
@@ -254,17 +232,23 @@ func SemanaDe(grupos []domain.GrupoDetalle, colisiones []Colision, demas []domai
 		}
 	}
 
-	sort.SliceStable(semana.Clases, func(i, j int) bool {
-		a, b := semana.Clases[i], semana.Clases[j]
-		if a.Bloque.DiaSemana != b.Bloque.DiaSemana {
-			return a.Bloque.DiaSemana < b.Bloque.DiaSemana
-		}
-		if a.Bloque.InicioMin != b.Bloque.InicioMin {
-			return a.Bloque.InicioMin < b.Bloque.InicioMin
-		}
-		return a.GrupoNombre < b.GrupoNombre
+	slices.SortStableFunc(semana.Clases, func(a, b ClaseDelCalendario) int {
+		return cmp.Or(
+			cmp.Compare(a.Bloque.DiaSemana, b.Bloque.DiaSemana),
+			cmp.Compare(a.Bloque.InicioMin, b.Bloque.InicioMin),
+			cmp.Compare(a.GrupoNombre, b.GrupoNombre),
+		)
 	})
 	return semana
+}
+
+// clavesDe reúne, en el mismo orden, la clave de cada entrada.
+func clavesDe[T any](entradas []T, clave func(T) string) []string {
+	claves := make([]string, len(entradas))
+	for i, entrada := range entradas {
+		claves[i] = clave(entrada)
+	}
+	return claves
 }
 
 // valores devuelve las entradas de un mapa que se estaba juntando.

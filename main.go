@@ -2,9 +2,8 @@ package main
 
 import (
 	"embed"
-	"fmt"
 	"log"
-	"os"
+	"log/slog"
 
 	"github.com/JS-Taiyou/classer/internal/config"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -26,7 +25,7 @@ func main() {
 	if err != nil {
 		// Una configuración ilegible no impide arrancar: la interfaz pedirá
 		// los datos de conexión.
-		fmt.Fprintln(os.Stderr, "no se pudo leer la configuración:", err)
+		slog.Warn("no se pudo leer la configuración", "error", err)
 	}
 	conexion := nuevaConexion(cfg.DSNDeBaseDeDatos())
 
@@ -45,6 +44,10 @@ func main() {
 			application.NewService(&CalendariosService{conexion: conexion}),
 			application.NewService(&BusquedaService{conexion: conexion}),
 		},
+		// El detalle de un error de un servicio (ver ErrorAPI) llega a la
+		// interfaz en la propiedad `cause` de la excepción; Error() es solo el
+		// mensaje que se lee.
+		MarshalError: marshalingDeError,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},

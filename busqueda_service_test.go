@@ -76,7 +76,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	}
 
 	t.Run("profesores que dan clase en una sede", func(t *testing.T) {
-		got, err := servicio.Buscar(scheduling.BuscarProfesores, scheduling.CriteriosDeBusqueda{SedeID: centro.ID, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarProfesores, scheduling.CriteriosDeBusqueda{SedeID: centro.ID, Vigentes: true})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -109,7 +109,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	})
 
 	t.Run("sedes donde se imparte una materia", func(t *testing.T) {
-		got, err := servicio.Buscar(scheduling.BuscarSedes, scheduling.CriteriosDeBusqueda{MateriaID: inglesIntermedio.ID, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarSedes, scheduling.CriteriosDeBusqueda{MateriaID: inglesIntermedio.ID, Vigentes: true})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -137,7 +137,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	})
 
 	t.Run("grupos con clase los lunes", func(t *testing.T) {
-		got, err := servicio.Buscar(scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 1, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 1, Vigentes: true})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -163,7 +163,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	t.Run("los filtros se combinan sobre la misma clase", func(t *testing.T) {
 		// Los martes a partir de las 14:00: hace falta una clase que cumpla las dos.
 		tarde := 14 * 60
-		got, err := servicio.Buscar(scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 2, InicioDesdeMin: &tarde, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 2, InicioDesdeMin: &tarde, Vigentes: true})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -178,7 +178,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	t.Run("por horas por semana", func(t *testing.T) {
 		// Bruno está en las 30 h; Ana, en 10.
 		desde := 25 * 60
-		got, err := servicio.Buscar(scheduling.BuscarProfesores, scheduling.CriteriosDeBusqueda{HorasDesdeMin: &desde, CicloID: cicloQueEmpieza(t, datos.Ciclos, hoy.AgregarDias(-8)).ID})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarProfesores, scheduling.CriteriosDeBusqueda{HorasDesdeMin: &desde, CicloID: cicloQueEmpieza(t, datos.Ciclos, hoy.AgregarDias(-8)).ID})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -192,7 +192,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 	})
 
 	t.Run("aulas", func(t *testing.T) {
-		got, err := servicio.Buscar(scheduling.BuscarAulas, scheduling.CriteriosDeBusqueda{SedeID: centro.ID, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarAulas, scheduling.CriteriosDeBusqueda{SedeID: centro.ID, Vigentes: true})
 		if err != nil {
 			t.Fatalf("Buscar() error = %v", err)
 		}
@@ -207,12 +207,12 @@ func TestBusquedaAvanzada(t *testing.T) {
 	})
 
 	t.Run("errores", func(t *testing.T) {
-		_, err := servicio.Buscar(scheduling.TipoDeResultado("clases"), scheduling.CriteriosDeBusqueda{})
+		_, err := servicio.Buscar(t.Context(), scheduling.TipoDeResultado("clases"), scheduling.CriteriosDeBusqueda{})
 		if tipo, api := tipoDeError(err); tipo != tipoValidacion || api.Mensaje == "" {
 			t.Errorf("Buscar(clases) error = %s (%s), se esperaba validacion", tipo, api.Mensaje)
 		}
 		de, a := 20*60, 10*60
-		_, err = servicio.Buscar(scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{HorasDesdeMin: &de, HorasHastaMin: &a})
+		_, err = servicio.Buscar(t.Context(), scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{HorasDesdeMin: &de, HorasHastaMin: &a})
 		if tipo, api := tipoDeError(err); tipo != tipoValidacion || len(api.Errores) != 1 || api.Errores[0].Campo != "horasDesdeMin" {
 			t.Errorf("Buscar(rango al revés) error = %s %+v, se esperaba validacion en horasDesdeMin", tipo, api.Errores)
 		}
@@ -220,7 +220,7 @@ func TestBusquedaAvanzada(t *testing.T) {
 
 	t.Run("sin resultados las listas no son nulas", func(t *testing.T) {
 		// Nadie da clase en domingo.
-		got, err := servicio.Buscar(scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 7, Vigentes: true})
+		got, err := servicio.Buscar(t.Context(), scheduling.BuscarGrupos, scheduling.CriteriosDeBusqueda{Dia: 7, Vigentes: true})
 		if err != nil || got.Grupos == nil || len(got.Grupos) != 0 || got.Profesores == nil || got.Aulas == nil {
 			t.Errorf("buscar grupos en domingo = %+v (err %v), se esperaba una lista vacía y las demás vacías", got, err)
 		}

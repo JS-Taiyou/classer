@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/JS-Taiyou/classer/internal/domain"
 	"github.com/JS-Taiyou/classer/internal/store"
 )
@@ -28,31 +30,31 @@ func (e SedeEntrada) aSede() domain.Sede {
 }
 
 // Listar devuelve las sedes cuyo nombre contiene el texto de búsqueda.
-func (s *SedesService) Listar(texto string) ([]domain.Sede, error) {
+func (s *SedesService) Listar(ctx context.Context, texto string) ([]domain.Sede, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	sedes, err := st.ListarSedes(ctx, store.FiltroSede{Texto: texto})
 	return sedes, errorAPI(err)
 }
 
 // Obtener devuelve una sede por su identificador.
-func (s *SedesService) Obtener(id string) (domain.Sede, error) {
+func (s *SedesService) Obtener(ctx context.Context, id string) (domain.Sede, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Sede{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	sede, err := st.ObtenerSede(ctx, id)
 	return sede, errorAPI(err)
 }
 
 // Crear guarda una sede nueva.
-func (s *SedesService) Crear(entrada SedeEntrada) (domain.Sede, error) {
+func (s *SedesService) Crear(ctx context.Context, entrada SedeEntrada) (domain.Sede, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Sede{}, err
@@ -61,7 +63,7 @@ func (s *SedesService) Crear(entrada SedeEntrada) (domain.Sede, error) {
 	if errs := sede.Validar(); !errs.Valida() {
 		return domain.Sede{}, errorAPI(errs)
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.CrearSede(ctx, &sede); err != nil {
 		return domain.Sede{}, errorAPI(err)
@@ -70,7 +72,7 @@ func (s *SedesService) Crear(entrada SedeEntrada) (domain.Sede, error) {
 }
 
 // Actualizar guarda los campos editables de una sede existente.
-func (s *SedesService) Actualizar(id string, entrada SedeEntrada) (domain.Sede, error) {
+func (s *SedesService) Actualizar(ctx context.Context, id string, entrada SedeEntrada) (domain.Sede, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Sede{}, err
@@ -80,7 +82,7 @@ func (s *SedesService) Actualizar(id string, entrada SedeEntrada) (domain.Sede, 
 		return domain.Sede{}, errorAPI(errs)
 	}
 	sede.ID = id
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.ActualizarSede(ctx, &sede); err != nil {
 		return domain.Sede{}, errorAPI(err)
@@ -90,24 +92,24 @@ func (s *SedesService) Actualizar(id string, entrada SedeEntrada) (domain.Sede, 
 }
 
 // Eliminar borra una sede que ya no se usa.
-func (s *SedesService) Eliminar(id string) error {
+func (s *SedesService) Eliminar(ctx context.Context, id string) error {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	return errorAPI(st.EliminarSede(ctx, id))
 }
 
 // Dependencias cuenta qué otras filas dependen de la sede. Solo incluye las
 // que tienen elementos; un mapa vacío significa que se puede borrar.
-func (s *SedesService) Dependencias(id string) (map[string]int, error) {
+func (s *SedesService) Dependencias(ctx context.Context, id string) (map[string]int, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	uso, err := st.DependenciasSede(ctx, id)
 	return uso, errorAPI(err)

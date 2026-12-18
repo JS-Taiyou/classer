@@ -152,31 +152,31 @@ func TestSemanaSoloMarcaLasColisionesQueLaTocan(t *testing.T) {
 func TestRepartirColores(t *testing.T) {
 	// El que trae color lo conserva; los demás reciben uno distinto, en el
 	// orden de la lista y sin repetir el que ya lleva otro.
-	colores := repartirColores([]string{"a", "b", "c"}, map[string]string{"a": PALETA[0]})
-	if colores["a"] != PALETA[0] || colores["b"] != PALETA[1] || colores["c"] != PALETA[2] {
+	colores := repartirColores([]string{"a", "b", "c"}, map[string]string{"a": paleta[0]})
+	if colores["a"] != paleta[0] || colores["b"] != paleta[1] || colores["c"] != paleta[2] {
 		t.Errorf("repartirColores() = %v, se esperaba el propio para a y la paleta sin repetir para b y c", colores)
 	}
 	// Con más ids sin color que colores en la paleta no se cuelga y siguen
 	// tocando colores de la paleta.
-	ids := make([]string, len(PALETA)+3)
+	ids := make([]string, len(paleta)+3)
 	for i := range ids {
 		ids[i] = fmt.Sprintf("id-%d", i)
 	}
 	todos := repartirColores(ids, nil)
 	distintos := map[string]bool{}
 	for _, id := range ids {
-		if !slices.Contains(PALETA, todos[id]) {
+		if !slices.Contains(paleta[:], todos[id]) {
 			t.Errorf("repartirColores(%s) = %q, no es de la paleta", id, todos[id])
 		}
 		distintos[todos[id]] = true
 	}
-	if len(distintos) != len(PALETA) {
-		t.Errorf("con %d ids sin color se usaron %d colores, se esperaban los %d de la paleta", len(ids), len(distintos), len(PALETA))
+	if len(distintos) != len(paleta) {
+		t.Errorf("con %d ids sin color se usaron %d colores, se esperaban los %d de la paleta", len(ids), len(distintos), len(paleta))
 	}
 	if len(repartirColores(nil, nil)) != 0 {
 		t.Error("sin ids no hay colores que repartir")
 	}
-	for _, color := range PALETA {
+	for _, color := range paleta {
 		// El rojo se reserva para las colisiones.
 		if color == "#dc2626" || color == "#ef4444" {
 			t.Errorf("la paleta no debe llevar rojo: %s", color)

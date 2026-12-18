@@ -19,6 +19,9 @@ import (
 type conexion struct {
 	mu     sync.RWMutex
 	tienda *store.Store
+	// fallo es el motivo por el que no se pudo abrir la última conexión que se
+	// intentó, para explicárselo al usuario.
+	fallo error
 }
 
 // nuevaConexion intenta abrir la tienda con la configuración dada. Si no puede,
@@ -39,9 +42,39 @@ func (c *conexion) obtener() *store.Store {
 	return c.tienda
 }
 
+// motivoDeFallo explica por qué no hay tienda activa; vacío si nunca falló.
+func (c *conexion) motivoDeFallo() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.fallo == nil {
+		return ""
+	}
+	return c.fallo.Error()
+}
+
 // conectar abre una tienda con el DSN indicado, prepara su esquema y la deja
 // como activa, cerrando la anterior.
 func (c *conexion) conectar(dsn string) (*store.Store, error) {
+	st, err := abrirTienda(dsn)
+	if err != nil {
+		c.mu.Lock()
+		c.fallo = err
+		c.mu.Unlock()
+		return nil, err
+	}
+
+	c.mu.Lock()
+	anterior := c.tienda
+	c.tienda, c.fallo = st, nil
+	c.mu.Unlock()
+	if anterior != nil {
+		_ = anterior.Cerrar()
+	}
+	return st, nil
+}
+
+// abrirTienda abre la tienda y prepara su esquema, o la cierra si no se pudo.
+func abrirTienda(dsn string) (*store.Store, error) {
 	st, err := store.Abrir(dsn)
 	if err != nil {
 		return nil, err
@@ -49,14 +82,6 @@ func (c *conexion) conectar(dsn string) (*store.Store, error) {
 	if err := st.Migrar(); err != nil {
 		_ = st.Cerrar()
 		return nil, fmt.Errorf("no se pudo preparar el esquema de la base de datos: %w", err)
-	}
-
-	c.mu.Lock()
-	anterior := c.tienda
-	c.tienda = st
-	c.mu.Unlock()
-	if anterior != nil {
-		_ = anterior.Cerrar()
 	}
 	return st, nil
 }
@@ -76,19 +101,22 @@ func (c *conexion) cerrar() {
 // que dejar la ventana esperando indefinidamente.
 const tiempoDeLlamada = 30 * time.Second
 
-// contextoDeLlamada crea el contexto con el plazo de una llamada.
-func contextoDeLlamada() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), tiempoDeLlamada)
+// contextoDeLlamada le pone ese plazo al contexto de la llamada, que Wails
+// entrega al servicio: se cancela si la interfaz cancela la llamada y, además,
+// vence a los 30 segundos. Los servicios solo llaman a la base con él.
+func contextoDeLlamada(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, tiempoDeLlamada)
 }
 
 // Tipos de error que viajan a la interfaz.
 const (
-	tipoValidacion   = "validacion"
-	tipoEnUso        = "enUso"
-	tipoDuplicado    = "duplicado"
-	tipoNoEncontrado = "noEncontrado"
-	tipoSinConexion  = "sinConexion"
-	tipoInterno      = "interno"
+	tipoValidacion         = "validacion"
+	tipoEnUso              = "enUso"
+	tipoDuplicado          = "duplicado"
+	tipoNoEncontrado       = "noEncontrado"
+	tipoSinConexion        = "sinConexion"
+	tipoReferenciaInvalida = "referenciaInvalida"
+	tipoInterno            = "interno"
 	// tipoConflicto impide guardar un horario: el profesor ya tiene clase a esa
 	// hora o se pasa de su máximo de horas.
 	tipoConflicto = "conflicto"
@@ -101,10 +129,13 @@ const (
 	tipoColisiones = "colisiones"
 )
 
-// ErrorAPI es el error que llega a la interfaz. Su mensaje es JSON con el tipo
-// y los detalles, para que el frontend pueda mostrar cada cosa en su sitio:
-// los errores de campo junto a su input, el "está en uso" en el diálogo de
-// borrado, y el resto como aviso general.
+// ErrorAPI es el error que devuelven los servicios y que llega a la interfaz
+// con su detalle: el tipo, los errores de campo junto a su input, el "está en
+// uso" en el diálogo de borrado y el resto como aviso general.
+//
+// Llega por dos vías. Error() es el mensaje que se lee (el de la excepción en
+// JavaScript y el de cualquier registro); el detalle structurado viaja aparte,
+// en marshalingDeError.
 type ErrorAPI struct {
 	Tipo    string              `json:"tipo"`
 	Mensaje string              `json:"mensaje"`
@@ -122,11 +153,22 @@ type ErrorAPI struct {
 var _ error = (*ErrorAPI)(nil)
 
 func (e *ErrorAPI) Error() string {
-	datos, err := json.Marshal(e)
-	if err != nil {
-		return `{"tipo":"interno","mensaje":"error sin descripción"}`
+	return e.Mensaje
+}
+
+// marshalingDeError es lo que Wails le entrega a la interfaz cuando un servicio
+// devuelve un error (es la opción MarshalError de la aplicación): el ErrorAPI
+// en JSON, que el runtime deja en la propiedad `cause` de la excepción. Con
+// cualquier otro error devuelve nil, y Wails aplica su comportamiento por
+// defecto.
+func marshalingDeError(err error) []byte {
+	api, ok := errors.AsType[*ErrorAPI](err)
+	if !ok {
+		return nil
 	}
-	return string(datos)
+	// No puede fallar: son texto, números y listas.
+	datos, _ := json.Marshal(api)
+	return datos
 }
 
 // errorAPI convierte cualquier error del backend en un ErrorAPI.
@@ -134,22 +176,19 @@ func errorAPI(err error) error {
 	if err == nil {
 		return nil
 	}
-	var api *ErrorAPI
-	if errors.As(err, &api) {
+	if _, ok := errors.AsType[*ErrorAPI](err); ok {
 		return err
 	}
-
-	var validacion domain.ErroresValidacion
-	var enUso *store.ErrorEnUso
-	var duplicado *store.ErrorDuplicado
-
-	switch {
-	case errors.As(err, &validacion):
+	if validacion, ok := errors.AsType[domain.ErroresValidacion](err); ok {
 		return &ErrorAPI{Tipo: tipoValidacion, Mensaje: "Revisa los campos marcados.", Errores: validacion}
-	case errors.As(err, &enUso):
+	}
+	if enUso, ok := errors.AsType[*store.ErrorEnUso](err); ok {
 		return &ErrorAPI{Tipo: tipoEnUso, Mensaje: enUso.Error(), Uso: enUso.Uso}
-	case errors.As(err, &duplicado):
+	}
+	if duplicado, ok := errors.AsType[*store.ErrorDuplicado](err); ok {
 		return &ErrorAPI{Tipo: tipoDuplicado, Mensaje: "Ya existe " + duplicado.Entidad + " con ese " + duplicado.Campo + "."}
+	}
+	switch {
 	case errors.Is(err, store.ErrNoEncontrado):
 		return &ErrorAPI{Tipo: tipoNoEncontrado, Mensaje: "El elemento ya no existe. Puede que otro usuario lo haya borrado."}
 	case errors.Is(err, store.ErrReferenciaInvalida):
@@ -158,10 +197,6 @@ func errorAPI(err error) error {
 		return &ErrorAPI{Tipo: tipoInterno, Mensaje: err.Error()}
 	}
 }
-
-// tipoReferenciaInvalida se usa poco, pero distingue el caso de asignar algo a
-// una fila que no existe (por ejemplo un aula a una sede borrada).
-const tipoReferenciaInvalida = "referenciaInvalida"
 
 // sinConexion es el error que devuelven los servicios cuando no hay tienda.
 func (c *conexion) sinConexion() error {

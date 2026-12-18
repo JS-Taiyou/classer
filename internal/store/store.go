@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -104,6 +105,43 @@ func (s *Store) VersionDelMotor(ctx context.Context) (string, error) {
 	return version, err
 }
 
+// eliminarSiLibre borra una fila de la que nada depende. Si algo la usa, no
+// borra y devuelve ErrorEnUso con lo que la usa, que cuenta dependencias. Y si
+// otra fila empieza a usarla entre el conteo y el borrado, la clave foránea
+// impide borrarla y el error explica qué la usa ahora.
+func (s *Store) eliminarSiLibre(ctx context.Context, modelo any, id, entidad string, dependencias func(context.Context, string) (map[string]int, error)) error {
+	uso, err := dependencias(ctx, id)
+	if err != nil {
+		return err
+	}
+	if len(uso) > 0 {
+		return &ErrorEnUso{Entidad: entidad, Uso: uso}
+	}
+	result := s.db.WithContext(ctx).Delete(modelo, "id = ?", id)
+	err = errSegunFilas(result)
+	if !errors.Is(err, ErrReferenciaInvalida) {
+		return err
+	}
+	// Alguien empezó a usarla mientras tanto: la base no dejó borrarla.
+	if uso, errConteo := dependencias(ctx, id); errConteo == nil && len(uso) > 0 {
+		return &ErrorEnUso{Entidad: entidad, Uso: uso}
+	}
+	return err
+}
+
+// filasQueApuntanA cuenta las filas de modelo cuya columna apunta a id y las
+// nombra como la dependencia. Un mapa vacío significa que nada depende de ella.
+func (s *Store) filasQueApuntanA(ctx context.Context, modelo any, columna, dependencia, id string) (map[string]int, error) {
+	var conteo int64
+	if err := s.db.WithContext(ctx).Model(modelo).Where(columna+" = ?", id).Count(&conteo).Error; err != nil {
+		return nil, traducir(err)
+	}
+	if conteo == 0 {
+		return map[string]int{}, nil
+	}
+	return map[string]int{dependencia: int(conteo)}, nil
+}
+
 // errSegunFilas convierte un resultado sin filas afectadas en ErrNoEncontrado.
 func errSegunFilas(result *gorm.DB) error {
 	if result.Error != nil {
@@ -117,6 +155,11 @@ func errSegunFilas(result *gorm.DB) error {
 
 // traducir deja los errores de base de datos en los errores tipados del paquete.
 func traducir(err error) error {
+	// PostgreSQL distingue la violación de una clave foránea con RESTRICT
+	// (23001) de la de una sin acción (23503), y GORM solo reconoce la segunda.
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23001" {
+		return ErrReferenciaInvalida
+	}
 	switch {
 	case errors.Is(err, gorm.ErrDuplicatedKey):
 		return &ErrorDuplicado{}

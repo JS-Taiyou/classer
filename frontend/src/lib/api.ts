@@ -136,6 +136,11 @@ export const VARIANTE_ESTADO: Record<string, "default" | "secondary" | "outline"
   finalizado: "outline",
 }
 
+// Los dos valores especiales del filtro de ciclo: VIGENTES deja solo los ciclos
+// que no han terminado (lo habitual) y TODOS_LOS_CICLOS no filtra por ciclo.
+export const VIGENTES = "__vigentes__"
+export const TODOS_LOS_CICLOS = "__todos__"
+
 // cicloParaVerGrupos es el ciclo que se muestra al abrir una lista de grupos:
 // el que se toma por defecto si está activo; si hoy no hay ninguno activo, el
 // último que terminó, que es donde están los grupos más recientes. Vacío si no
@@ -205,30 +210,44 @@ export class ErrorApi extends Error {
   }
 }
 
+// DescripcionDeError es el detalle de un error del backend, tal como lo deja
+// Wails en la propiedad `cause` de la excepción (ver marshalingDeError en Go).
+interface DescripcionDeError {
+  tipo: string
+  mensaje?: string
+  errores?: ErrorDeCampo[]
+  uso?: Record<string, number>
+  revision?: Revision | null
+  colisiones?: Colision[] | null
+}
+
+function esDescripcionDeError(valor: unknown): valor is DescripcionDeError {
+  return typeof valor === "object" && valor !== null && typeof (valor as { tipo?: unknown }).tipo === "string"
+}
+
 // aErrorApi convierte lo que rechaza una llamada al backend en un ErrorApi.
-// El backend manda su mensaje como JSON; si no lo es, se trata como error interno.
+// Cuando un servicio devuelve un error, Wails rechaza con una excepción cuyo
+// `message` es el mensaje legible y cuya `cause` es el detalle. Lo que no viene
+// de un servicio (un fallo de la red o de la propia llamada) se trata como
+// error interno, con su mensaje.
 export function aErrorApi(e: unknown): ErrorApi {
   if (e instanceof ErrorApi) return e
-  const texto = e instanceof Error ? e.message : String(e)
-  const inicio = texto.indexOf("{")
-  if (inicio >= 0) {
-    try {
-      const dato = JSON.parse(texto.slice(inicio))
-      if (typeof dato.tipo === "string") {
-        return new ErrorApi(
-          dato.tipo,
-          dato.mensaje ?? texto,
-          dato.errores ?? [],
-          dato.uso ?? {},
-          dato.revision ?? null,
-          dato.colisiones ?? null,
-        )
-      }
-    } catch {
-      // No era JSON: cae al caso general.
-    }
+  const causa = (e as { cause?: unknown } | null)?.cause
+  if (esDescripcionDeError(causa)) {
+    return new ErrorApi(
+      causa.tipo as TipoError,
+      causa.mensaje ?? mensajeDe(e),
+      causa.errores ?? [],
+      causa.uso ?? {},
+      causa.revision ?? null,
+      causa.colisiones ?? null,
+    )
   }
-  return new ErrorApi("interno", texto)
+  return new ErrorApi("interno", mensajeDe(e))
+}
+
+function mensajeDe(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
 }
 
 // describirUso convierte el conteo de dependencias en algo legible:

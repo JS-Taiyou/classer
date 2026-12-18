@@ -1,43 +1,39 @@
+import type { ComponentType } from "react"
 import { createHashRouter, Navigate } from "react-router"
 import { AppLayout } from "@/app/AppLayout"
-import { ConfiguracionPage } from "@/features/configuracion/ConfiguracionPage"
-import { BusquedaPage } from "@/features/busqueda/BusquedaPage"
-import { CalendarioPage } from "@/features/calendario/CalendarioPage"
-import { CiclosPage } from "@/features/ciclos/CiclosPage"
-import { GrupoDetailPage } from "@/features/grupos/GrupoDetailPage"
-import { GrupoFormPage } from "@/features/grupos/GrupoFormPage"
-import { GruposPage } from "@/features/grupos/GruposPage"
-import { MateriaDetailPage } from "@/features/materias/MateriaDetailPage"
-import { MateriasPage } from "@/features/materias/MateriasPage"
-import { ProfesorDetailPage } from "@/features/profesores/ProfesorDetailPage"
-import { ProfesoresPage } from "@/features/profesores/ProfesoresPage"
-import { SedesPage } from "@/features/sedes/SedesPage"
-import { SedeDetailPage } from "@/features/sedes/SedeDetailPage"
+
+// pagina carga la vista de una ruta la primera vez que se visita: así cada
+// página va en su propio archivo y la primera carga no se trae toda la app.
+function pagina(cargar: () => Promise<ComponentType>) {
+	return {
+		lazy: async () => ({ Component: await cargar() }),
+	}
+}
 
 // Se usan rutas con hash (#/sedes) porque la interfaz se sirve desde el
 // esquema propio de la ventana, donde una ruta profunda no existe como archivo.
 export const router = createHashRouter([
-  {
-    path: "/",
-    Component: AppLayout,
-    children: [
-      { index: true, element: <Navigate to="/sedes" replace /> },
-      { path: "sedes", Component: SedesPage },
-      { path: "sedes/:id", Component: SedeDetailPage },
-      { path: "profesores", Component: ProfesoresPage },
-      { path: "profesores/:id", Component: ProfesorDetailPage },
-      { path: "materias", Component: MateriasPage },
-      { path: "materias/:id", Component: MateriaDetailPage },
-      { path: "ciclos", Component: CiclosPage },
-      { path: "grupos", Component: GruposPage },
-      { path: "grupos/:id", Component: GrupoDetailPage },
-      { path: "grupos/:id/editar", Component: GrupoFormPage },
-      // El grupo nace en una sede, así que su alta cuelga de la ficha de la sede.
-      { path: "sedes/:sedeId/grupos/nuevo", Component: GrupoFormPage },
-      { path: "calendario", Component: CalendarioPage },
-      { path: "busqueda", Component: BusquedaPage },
-      { path: "configuracion", Component: ConfiguracionPage },
-      { path: "*", element: <Navigate to="/sedes" replace /> },
-    ],
-  },
+	{
+		path: "/",
+		Component: AppLayout,
+		children: [
+			{ index: true, element: <Navigate to="/sedes" replace /> },
+			{ path: "sedes", ...pagina(async () => (await import("@/features/sedes/SedesPage")).SedesPage) },
+			{ path: "sedes/:id", ...pagina(async () => (await import("@/features/sedes/SedeDetailPage")).SedeDetailPage) },
+			{ path: "profesores", ...pagina(async () => (await import("@/features/profesores/ProfesoresPage")).ProfesoresPage) },
+			{ path: "profesores/:id", ...pagina(async () => (await import("@/features/profesores/ProfesorDetailPage")).ProfesorDetailPage) },
+			{ path: "materias", ...pagina(async () => (await import("@/features/materias/MateriasPage")).MateriasPage) },
+			{ path: "materias/:id", ...pagina(async () => (await import("@/features/materias/MateriaDetailPage")).MateriaDetailPage) },
+			{ path: "ciclos", ...pagina(async () => (await import("@/features/ciclos/CiclosPage")).CiclosPage) },
+			{ path: "grupos", ...pagina(async () => (await import("@/features/grupos/GruposPage")).GruposPage) },
+			{ path: "grupos/:id", ...pagina(async () => (await import("@/features/grupos/GrupoDetailPage")).GrupoDetailPage) },
+			{ path: "grupos/:id/editar", ...pagina(async () => (await import("@/features/grupos/GrupoFormPage")).GrupoFormPage) },
+			// El grupo nace en una sede, así que su alta cuelga de la ficha de la sede.
+			{ path: "sedes/:sedeId/grupos/nuevo", ...pagina(async () => (await import("@/features/grupos/GrupoFormPage")).GrupoFormPage) },
+			{ path: "calendario", ...pagina(async () => (await import("@/features/calendario/CalendarioPage")).CalendarioPage) },
+			{ path: "busqueda", ...pagina(async () => (await import("@/features/busqueda/BusquedaPage")).BusquedaPage) },
+			{ path: "configuracion", ...pagina(async () => (await import("@/features/configuracion/ConfiguracionPage")).ConfiguracionPage) },
+			{ path: "*", element: <Navigate to="/sedes" replace /> },
+		],
+	},
 ])

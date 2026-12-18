@@ -36,8 +36,7 @@ interface ItemMenu {
   icono: LucideIcon
 }
 
-// ITEMS_MENU es la barra lateral. Las secciones que todavía no tienen vista
-// llevan a la página de "próximo hito".
+// ITEMS_MENU es la barra lateral.
 const ITEMS_MENU: ItemMenu[] = [
   { to: "/sedes", etiqueta: "Sedes", icono: Building2Icon },
   { to: "/profesores", etiqueta: "Profesores", icono: UsersIcon },

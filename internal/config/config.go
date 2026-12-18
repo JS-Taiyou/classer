@@ -66,20 +66,38 @@ func (c Config) DSNDeBaseDeDatos() string {
 }
 
 // Guardar escribe el archivo de configuración con permisos solo para el
-// usuario actual, porque contiene la contraseña de la base de datos.
+// usuario actual, porque contiene la contraseña de la base de datos. Escribe en
+// un archivo aparte y lo pone en su lugar: si algo falla a medias, la
+// configuración anterior queda intacta.
 func Guardar(c Config) error {
 	ruta, err := Ruta()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err != nil {
+	directorio := filepath.Dir(ruta)
+	if err := os.MkdirAll(directorio, 0o700); err != nil {
 		return fmt.Errorf("no se pudo crear el directorio de configuración: %w", err)
 	}
 	datos, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(ruta, datos, 0o600); err != nil {
+
+	// El archivo temporal ya nace con permisos solo para el usuario.
+	temporal, err := os.CreateTemp(directorio, ".config-*.tmp")
+	if err != nil {
+		return fmt.Errorf("no se pudo guardar la configuración: %w", err)
+	}
+	nombre := temporal.Name()
+	defer os.Remove(nombre) // si llegó a su sitio, ya no existe y esto no hace nada
+	if _, err := temporal.Write(datos); err != nil {
+		_ = temporal.Close()
+		return fmt.Errorf("no se pudo guardar la configuración: %w", err)
+	}
+	if err := temporal.Close(); err != nil {
+		return fmt.Errorf("no se pudo guardar la configuración: %w", err)
+	}
+	if err := os.Rename(nombre, ruta); err != nil {
 		return fmt.Errorf("no se pudo guardar la configuración: %w", err)
 	}
 	return nil

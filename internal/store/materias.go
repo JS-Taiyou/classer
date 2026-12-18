@@ -95,28 +95,13 @@ func (s *Store) camposLibresDeMateria(ctx context.Context, materia *domain.Mater
 
 // EliminarMateria borra una materia que ya no tiene grupos.
 func (s *Store) EliminarMateria(ctx context.Context, id string) error {
-	uso, err := s.DependenciasMateria(ctx, id)
-	if err != nil {
-		return err
-	}
-	if len(uso) > 0 {
-		return &ErrorEnUso{Entidad: "la materia", Uso: uso}
-	}
-	result := s.db.WithContext(ctx).Delete(&domain.Materia{}, "id = ?", id)
-	return errSegunFilas(result)
+	return s.eliminarSiLibre(ctx, &domain.Materia{}, id, "la materia", s.DependenciasMateria)
 }
 
 // DependenciasMateria cuenta cuántos grupos dependen de la materia. El mapa
 // queda vacío si se puede borrar.
 func (s *Store) DependenciasMateria(ctx context.Context, id string) (map[string]int, error) {
-	var conteo int64
-	if err := s.db.WithContext(ctx).Model(&domain.Grupo{}).Where("materia_id = ?", id).Count(&conteo).Error; err != nil {
-		return nil, traducir(err)
-	}
-	if conteo == 0 {
-		return map[string]int{}, nil
-	}
-	return map[string]int{"grupos": int(conteo)}, nil
+	return s.filasQueApuntanA(ctx, &domain.Grupo{}, "materia_id", "grupos", id)
 }
 
 // GruposPorMateriaEnCiclosVigentes cuenta, para cada materia, sus grupos de los

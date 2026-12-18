@@ -40,12 +40,12 @@ type Exportacion struct {
 
 // Listar devuelve todos los ciclos, del que empieza más recientemente al más
 // antiguo, con su estado.
-func (s *CiclosService) Listar() ([]CicloConEstado, error) {
+func (s *CiclosService) Listar(ctx context.Context) ([]CicloConEstado, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	ciclos, err := st.ListarCiclos(ctx)
 	if err != nil {
@@ -105,7 +105,7 @@ func (s *CiclosService) FechaFinSugerida(inicio, duracion string) (string, error
 }
 
 // Crear guarda un ciclo nuevo.
-func (s *CiclosService) Crear(entrada CicloEntrada) (domain.Ciclo, error) {
+func (s *CiclosService) Crear(ctx context.Context, entrada CicloEntrada) (domain.Ciclo, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Ciclo{}, err
@@ -114,7 +114,7 @@ func (s *CiclosService) Crear(entrada CicloEntrada) (domain.Ciclo, error) {
 	if errs := ciclo.Validar(); !errs.Valida() {
 		return domain.Ciclo{}, errorAPI(errs)
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.CrearCiclo(ctx, &ciclo); err != nil {
 		return domain.Ciclo{}, errorAPI(err)
@@ -125,7 +125,7 @@ func (s *CiclosService) Crear(entrada CicloEntrada) (domain.Ciclo, error) {
 // Actualizar guarda los campos editables de un ciclo existente. Si las fechas
 // nuevas hacen que clases del mismo profesor se pisan, no guarda hasta que la
 // entrada traiga AceptarColisiones (ver revisarColisionesDeCiclo).
-func (s *CiclosService) Actualizar(id string, entrada CicloEntrada) (domain.Ciclo, error) {
+func (s *CiclosService) Actualizar(ctx context.Context, id string, entrada CicloEntrada) (domain.Ciclo, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Ciclo{}, err
@@ -135,7 +135,7 @@ func (s *CiclosService) Actualizar(id string, entrada CicloEntrada) (domain.Cicl
 		return domain.Ciclo{}, errorAPI(errs)
 	}
 	ciclo.ID = id
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	// La revisión y el guardado van juntos: contra una base en la red, otro
 	// usuario podría cambiar un horario entre una cosa y la otra.
@@ -207,24 +207,24 @@ func revisarColisionesDeCiclo(ctx context.Context, st *store.Store, nuevo domain
 }
 
 // Eliminar borra un ciclo que ya no tiene grupos.
-func (s *CiclosService) Eliminar(id string) error {
+func (s *CiclosService) Eliminar(ctx context.Context, id string) error {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	return errorAPI(st.EliminarCiclo(ctx, id))
 }
 
 // ExportarExcel genera el libro de un ciclo: una hoja por sede con sus grupos
 // y una hoja con todos los profesores y sus horas (ver reports.CicloExcel).
-func (s *CiclosService) ExportarExcel(id string) (Exportacion, error) {
+func (s *CiclosService) ExportarExcel(ctx context.Context, id string) (Exportacion, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return Exportacion{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 
 	ciclo, err := st.ObtenerCiclo(ctx, id)

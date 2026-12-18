@@ -91,15 +91,13 @@ func (s *Store) nombreAulaOcupado(ctx context.Context, aula *domain.Aula, except
 
 // EliminarAula borra un aula que ningún bloque de horario use.
 func (s *Store) EliminarAula(ctx context.Context, id string) error {
-	var uso int64
-	if err := s.db.WithContext(ctx).Model(&domain.BloqueHorario{}).Where("aula_id = ?", id).Count(&uso).Error; err != nil {
-		return traducir(err)
-	}
-	if uso > 0 {
-		return &ErrorEnUso{Entidad: "el aula", Uso: map[string]int{"bloques de horario": int(uso)}}
-	}
-	result := s.db.WithContext(ctx).Delete(&domain.Aula{}, "id = ?", id)
-	return errSegunFilas(result)
+	return s.eliminarSiLibre(ctx, &domain.Aula{}, id, "el aula", s.DependenciasAula)
+}
+
+// DependenciasAula cuenta cuántos bloques de horario usan el aula. El mapa
+// queda vacío si se puede borrar.
+func (s *Store) DependenciasAula(ctx context.Context, id string) (map[string]int, error) {
+	return s.filasQueApuntanA(ctx, &domain.BloqueHorario{}, "aula_id", "bloques de horario", id)
 }
 
 // hayFilas indica si una consulta devuelve al menos una fila.
@@ -111,12 +109,11 @@ func hayFilas(consulta *gorm.DB) (bool, error) {
 
 // requerirSede comprueba que la sede a la que se asigna un aula exista.
 func (s *Store) requerirSede(ctx context.Context, sedeID string) error {
-	var conteo int64
-	err := s.db.WithContext(ctx).Model(&domain.Sede{}).Where("id = ?", sedeID).Count(&conteo).Error
+	hay, err := hayFilas(s.db.WithContext(ctx).Model(&domain.Sede{}).Where("id = ?", sedeID))
 	if err != nil {
-		return traducir(err)
+		return err
 	}
-	if conteo == 0 {
+	if !hay {
 		return ErrReferenciaInvalida
 	}
 	return nil

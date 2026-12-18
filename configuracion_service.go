@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/JS-Taiyou/classer/internal/domain"
 )
 
@@ -20,7 +22,7 @@ type ConfiguracionEntrada struct {
 // aConfiguracion convierte la entrada en el modelo, ya normalizado.
 func (e ConfiguracionEntrada) aConfiguracion() domain.Configuracion {
 	cfg := domain.Configuracion{
-		Modelo:                  domain.Modelo{ID: domain.IDConfiguracion},
+		ID:                      domain.IDConfiguracion,
 		DuracionCicloPorDefecto: domain.DuracionCiclo(e.DuracionCicloPorDefecto),
 		MaximoHorasProfesor:     e.MaximoHorasProfesor,
 		MargenEntreSedesMin:     e.MargenEntreSedesMin,
@@ -30,19 +32,19 @@ func (e ConfiguracionEntrada) aConfiguracion() domain.Configuracion {
 }
 
 // Obtener devuelve los ajustes globales.
-func (s *ConfiguracionService) Obtener() (domain.Configuracion, error) {
+func (s *ConfiguracionService) Obtener(ctx context.Context) (domain.Configuracion, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Configuracion{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	cfg, err := st.Configuracion(ctx)
 	return cfg, errorAPI(err)
 }
 
 // Guardar guarda los ajustes globales y devuelve como quedaron.
-func (s *ConfiguracionService) Guardar(entrada ConfiguracionEntrada) (domain.Configuracion, error) {
+func (s *ConfiguracionService) Guardar(ctx context.Context, entrada ConfiguracionEntrada) (domain.Configuracion, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Configuracion{}, err
@@ -51,7 +53,7 @@ func (s *ConfiguracionService) Guardar(entrada ConfiguracionEntrada) (domain.Con
 	if errs := cfg.Validar(); !errs.Valida() {
 		return domain.Configuracion{}, errorAPI(errs)
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.GuardarConfiguracion(ctx, &cfg); err != nil {
 		return domain.Configuracion{}, errorAPI(err)

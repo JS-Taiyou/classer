@@ -1,16 +1,14 @@
 import { useState } from "react"
 import { PlusIcon } from "lucide-react"
 import { useNavigate } from "react-router"
-import { cicloParaVerGrupos, CiclosService, GruposService, type CicloConEstado, type GrupoEnLista } from "@/lib/api"
+import { cicloParaVerGrupos, CiclosService, GruposService, type CicloConEstado } from "@/lib/api"
 import { useCarga } from "@/hooks/useCarga"
-import { avisarCambioDeHorario } from "@/lib/eventos"
 import { AvisoError } from "@/components/AvisoError"
-import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { SelectorDeCiclo } from "@/components/calendario/SelectorDeCiclo"
 import { Skeleton } from "@/components/ui/skeleton"
-import { toast } from "@/components/ui/toast"
 import { TablaGrupos } from "@/features/grupos/TablaGrupos"
+import { useEliminarGrupo } from "@/features/grupos/useEliminarGrupo"
 
 interface GruposTabProps {
   sedeId: string
@@ -29,19 +27,10 @@ export function GruposTab({ sedeId }: GruposTabProps) {
     () => GruposService.Listar({ texto: "", sedeId, materiaId: "", profesorId: "", cicloId, vigentes: false, dia: 0 }),
     [sedeId, cicloId],
   )
-  const [aEliminar, setAEliminar] = useState<GrupoEnLista | null>(null)
+  const { pedirEliminar, dialogo } = useEliminarGrupo(fijarDatos)
 
   const grupos = datos ?? []
   const cicloActual = ciclos.find((c) => c.ciclo.id === cicloId)
-
-  const confirmarBorrado = async () => {
-    if (!aEliminar) return
-    await GruposService.Eliminar(aEliminar.resumen.id)
-    fijarDatos((actuales) => (actuales ?? []).filter((g) => g.resumen.id !== aEliminar.resumen.id))
-    toast.success(`Grupo «${aEliminar.resumen.nombre}» eliminado`)
-    // Borrar un grupo puede resolver una colisión: el aviso se vuelve a consultar.
-    avisarCambioDeHorario()
-  }
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -69,19 +58,11 @@ export function GruposTab({ sedeId }: GruposTabProps) {
         <TablaGrupos
           grupos={grupos}
           alEditar={(g) => navigate(`/grupos/${g.resumen.id}/editar`)}
-          alEliminar={setAEliminar}
+          alEliminar={pedirEliminar}
         />
       ) : null}
 
-      {aEliminar ? (
-        <ConfirmDialog
-          abierto
-          titulo={`Eliminar el grupo «${aEliminar.resumen.nombre}»`}
-          descripcion="Se borrará el grupo con todo su horario. No se puede deshacer."
-          alCerrar={() => setAEliminar(null)}
-          alConfirmar={confirmarBorrado}
-        />
-      ) : null}
+      {dialogo}
     </div>
   )
 }

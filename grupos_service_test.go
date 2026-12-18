@@ -135,7 +135,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		// Ana ya da clase los lunes de 10:00 a 12:00 en Centro.
 		e := enLinea(ana, centro, ciclos["actual"], "Prueba – G1", 1, 11*60, 60)
 		antes := cuantos("Prueba – G1")
-		_, err := servicio.Crear(e)
+		_, err := servicio.Crear(t.Context(), e)
 		tipo, api := tipoDeError(err)
 		if tipo != tipoConflicto {
 			t.Fatalf("Crear() tipo de error = %s (%s), se esperaba conflicto", tipo, api.Mensaje)
@@ -157,7 +157,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	t.Run("clases pegadas en sedes distintas avisan y, al confirmar, se guardan", func(t *testing.T) {
 		// Ana termina a las 13:00 en Del Valle; empezar a las 13:15 en Satélite deja poco margen.
 		e := enLinea(ana, satelite, ciclos["actual"], "Prueba – G5", 1, 13*60+15, 60)
-		revisado, err := servicio.Revisar("", e)
+		revisado, err := servicio.Revisar(t.Context(), "", e)
 		if err != nil {
 			t.Fatalf("Revisar() error = %v", err)
 		}
@@ -173,7 +173,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			t.Errorf("Revisar().Semana trae %d clases, se esperaban 6 (los tres grupos de Ana del ciclo actual)", len(revisado.Semana))
 		}
 
-		_, err = servicio.Crear(e)
+		_, err = servicio.Crear(t.Context(), e)
 		tipo, api := tipoDeError(err)
 		if tipo != tipoConfirmacion {
 			t.Fatalf("Crear() sin confirmar tipo de error = %s (%s), se esperaba confirmacion", tipo, api.Mensaje)
@@ -182,7 +182,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			t.Fatal("el grupo se guardó sin confirmar el traslado")
 		}
 		e.ConfirmarTraslado = true
-		if _, err := servicio.Crear(e); err != nil {
+		if _, err := servicio.Crear(t.Context(), e); err != nil {
 			t.Fatalf("Crear() con confirmación error = %v", err)
 		}
 		if cuantos("Prueba – G5") != 1 {
@@ -193,7 +193,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	t.Run("con un hueco entre clases sí se guarda", func(t *testing.T) {
 		// Los martes Ana da clase de 16:00 a 18:00 en Centro: justo después hay hueco.
 		e := enLinea(ana, centro, ciclos["actual"], "Prueba – G2", 2, 18*60, 60)
-		guardado, err := servicio.Crear(e)
+		guardado, err := servicio.Crear(t.Context(), e)
 		if err != nil {
 			t.Fatalf("Crear() error = %v", err)
 		}
@@ -205,7 +205,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	t.Run("el mismo horario se acepta en un ciclo que no se solapa", func(t *testing.T) {
 		// En el ciclo anterior (ya terminado) Ana no tiene clase los lunes a las 10:00.
 		e := enLinea(ana, centro, ciclos["anterior"], "Prueba – G3", 1, 10*60, 120)
-		if _, err := servicio.Crear(e); err != nil {
+		if _, err := servicio.Crear(t.Context(), e); err != nil {
 			t.Fatalf("Crear() error = %v, el ciclo anterior no se solapa con el actual", err)
 		}
 	})
@@ -213,7 +213,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	t.Run("por encima del máximo de horas no se guarda", func(t *testing.T) {
 		// Bruno está justo en las 30 horas: una hora más lo pasa del máximo.
 		e := enLinea(bruno, satelite, ciclos["actual"], "Prueba – G4", 6, 8*60, 60)
-		_, err := servicio.Crear(e)
+		_, err := servicio.Crear(t.Context(), e)
 		tipo, api := tipoDeError(err)
 		if tipo != tipoConflicto || api.Revision == nil || api.Revision.ExcesoDeHoras == nil {
 			t.Fatalf("Crear() error = %+v, se esperaba un conflicto por exceso de horas", api)
@@ -232,14 +232,14 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		e := GrupoEntrada{SedeID: centro.ID, CicloID: ciclos["actual"].ID, MateriaID: materiaPrueba.ID, ProfesorID: &felipe.ID,
 			Nombre:  "Prueba – G6",
 			Bloques: []BloqueEntrada{{DiaSemana: 1, InicioMin: 11 * 60, DuracionMin: 60, Modalidad: domain.ModalidadAula, AulaID: &idAula}}}
-		revisado, err := servicio.Revisar("", e)
+		revisado, err := servicio.Revisar(t.Context(), "", e)
 		if err != nil {
 			t.Fatalf("Revisar() error = %v", err)
 		}
 		if revisado.Revision.Bloquea() || len(revisado.Revision.AvisosAula) != 1 || revisado.Revision.AvisosAula[0].Con.GrupoNombre != "Inglés Intermedio – G1" {
 			t.Fatalf("Revisar() = %+v, se esperaba un aviso de aula que no bloquee", revisado.Revision)
 		}
-		if _, err := servicio.Crear(e); err != nil {
+		if _, err := servicio.Crear(t.Context(), e); err != nil {
 			t.Errorf("un aviso de aula no impide guardar, error = %v", err)
 		}
 	})
@@ -266,7 +266,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		e := GrupoEntrada{CicloID: basico.Grupo.CicloID, MateriaID: basico.Grupo.MateriaID, ProfesorID: basico.Grupo.ProfesorID,
 			Nombre: "Inglés Básico – G1 vespertino", Bloques: bloques}
 		// La revisión en vivo de una edición tampoco debe chocar con el propio grupo.
-		revisado, err := servicio.Revisar(basico.Grupo.ID, e)
+		revisado, err := servicio.Revisar(t.Context(), basico.Grupo.ID, e)
 		if err != nil {
 			t.Fatalf("Revisar() del grupo que se edita error = %v", err)
 		}
@@ -274,10 +274,10 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			t.Errorf("Revisar() del grupo que se edita = %+v, se comparó consigo mismo", revisado.Revision)
 		}
 		// Y sin excluirlo, sí: es lo que se ve al abrir un grupo nuevo en su mismo horario.
-		if revisado, err := servicio.Revisar("", e); err != nil || len(revisado.Revision.Conflictos) != 2 {
+		if revisado, err := servicio.Revisar(t.Context(), "", e); err != nil || len(revisado.Revision.Conflictos) != 2 {
 			t.Errorf("Revisar() de un grupo nuevo sobre el horario de otro error = %v, conflictos = %+v", err, revisado.Revision.Conflictos)
 		}
-		guardado, err := servicio.Actualizar(basico.Grupo.ID, e)
+		guardado, err := servicio.Actualizar(t.Context(), basico.Grupo.ID, e)
 		if err != nil {
 			t.Fatalf("Actualizar() con el mismo horario error = %v", err)
 		}
@@ -287,12 +287,12 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		// Un grupo sin profesor no choca con nadie.
 		e.ProfesorID = nil
 		e.Bloques = append(bloques, BloqueEntrada{DiaSemana: 5, InicioMin: 16 * 60, DuracionMin: 60, Modalidad: domain.ModalidadDistancia})
-		if _, err := servicio.Actualizar(basico.Grupo.ID, e); err != nil {
+		if _, err := servicio.Actualizar(t.Context(), basico.Grupo.ID, e); err != nil {
 			t.Errorf("Actualizar() sin profesor error = %v", err)
 		}
 		// Pero dos clases del propio grupo que se pisan sí se rechazan, con su propio mensaje.
 		e.Bloques = append(e.Bloques, BloqueEntrada{DiaSemana: 5, InicioMin: 16*60 + 30, DuracionMin: 60, Modalidad: domain.ModalidadDistancia})
-		_, err = servicio.Actualizar(basico.Grupo.ID, e)
+		_, err = servicio.Actualizar(t.Context(), basico.Grupo.ID, e)
 		if tipo, api := tipoDeError(err); tipo != tipoConflicto || !strings.Contains(api.Mensaje, "Dos clases de este grupo") {
 			t.Errorf("Actualizar() con clases que se pisan error = %s (%s)", tipo, api.Mensaje)
 		}
@@ -318,7 +318,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			t.Run(caso.nombre, func(t *testing.T) {
 				e := enLinea(ana, centro, ciclos["actual"], "Prueba – G7", 5, 8*60, 60)
 				caso.cambia(&e)
-				_, err := servicio.Crear(e)
+				_, err := servicio.Crear(t.Context(), e)
 				tipo, api := tipoDeError(err)
 				if tipo != tipoValidacion || len(api.Errores) == 0 || api.Errores[0].Campo != quiere[caso.nombre] {
 					t.Errorf("Crear() error = %s %+v, se esperaba validacion en %s", tipo, api.Errores, quiere[caso.nombre])
@@ -333,13 +333,13 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	t.Run("el nombre repetido en el mismo ciclo y sede se rechaza", func(t *testing.T) {
 		// El viernes Felipe empieza a las 9:00 en Del Valle: a las 7:00 en Centro no hay aviso de traslado.
 		e := enLinea(felipe, centro, ciclos["actual"], "inglés básico – g1 vespertino", 5, 7*60, 60)
-		_, err := servicio.Crear(e)
+		_, err := servicio.Crear(t.Context(), e)
 		if tipo, api := tipoDeError(err); tipo != tipoDuplicado {
 			t.Errorf("Crear() tipo de error = %s (%s), se esperaba duplicado", tipo, api.Mensaje)
 		}
 		// El nombre repetido se avisa aunque el horario pida confirmación.
 		e.Bloques[0].InicioMin = 8 * 60
-		_, err = servicio.Crear(e)
+		_, err = servicio.Crear(t.Context(), e)
 		if tipo, api := tipoDeError(err); tipo != tipoDuplicado {
 			t.Errorf("Crear() nombre repetido con traslado tipo de error = %s (%s), se esperaba duplicado", tipo, api.Mensaje)
 		}
@@ -347,12 +347,12 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 
 	t.Run("sugerir nombre y listar", func(t *testing.T) {
 		// En el ciclo próximo, Centro ya tiene un grupo de Inglés Básico.
-		nombre, err := servicio.SugerirNombre(centro.ID, materiaPrueba.ID, ciclos["proximo"].ID)
+		nombre, err := servicio.SugerirNombre(t.Context(), centro.ID, materiaPrueba.ID, ciclos["proximo"].ID)
 		if err != nil || nombre != "Inglés Básico – G2" {
 			t.Errorf("SugerirNombre() = %q (err %v), se esperaba «Inglés Básico – G2»", nombre, err)
 		}
 
-		lista, err := servicio.Listar(FiltroGrupos{Vigentes: true})
+		lista, err := servicio.Listar(t.Context(), FiltroGrupos{Vigentes: true})
 		if err != nil {
 			t.Fatalf("Listar() error = %v", err)
 		}
@@ -367,11 +367,11 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			t.Errorf("Listar() no va del ciclo más reciente al más antiguo: primero %+v, último %+v",
 				lista[0].Resumen.Ciclo, lista[len(lista)-1].Resumen.Ciclo)
 		}
-		todo, err := servicio.Listar(FiltroGrupos{})
+		todo, err := servicio.Listar(t.Context(), FiltroGrupos{})
 		if err != nil || len(todo) != len(lista)+2+1 {
 			t.Errorf("Listar(sin filtro) = %d (err %v), se esperaban los vigentes más los 3 del ciclo anterior", len(todo), err)
 		}
-		porDia, err := servicio.Listar(FiltroGrupos{Vigentes: true, Dia: 6, SedeID: delValle.ID})
+		porDia, err := servicio.Listar(t.Context(), FiltroGrupos{Vigentes: true, Dia: 6, SedeID: delValle.ID})
 		if err != nil || len(porDia) != 0 {
 			t.Errorf("Listar(sábado en Del Valle) = %d (err %v), se esperaba ninguno", len(porDia), err)
 		}

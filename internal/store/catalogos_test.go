@@ -77,8 +77,7 @@ func TestProfesoresCRUD(t *testing.T) {
 		conCorreo.Email = strings.ToUpper(felipe.Email)
 		for nombre, p := range map[string]domain.Profesor{"el RFC": conRFC, "el correo": conCorreo} {
 			err := st.CrearProfesor(ctx, &p)
-			var duplicado *ErrorDuplicado
-			if !errors.As(err, &duplicado) {
+			if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 				t.Errorf("CrearProfesor con %s repetido error = %v, se esperaba ErrorDuplicado", nombre, err)
 			}
 		}
@@ -116,7 +115,7 @@ func TestProfesoresCRUD(t *testing.T) {
 		if len(obtenida.Telefonos) != 0 {
 			t.Errorf("sin teléfonos se leyó %v", obtenida.Telefonos)
 		}
-		ausente := domain.Profesor{Modelo: domain.Modelo{ID: "no-existe"}, Nombres: "X", Apellidos: "Y", RFC: "XAXX010101000", Email: "x@example.com"}
+		ausente := domain.Profesor{ID: "no-existe", Nombres: "X", Apellidos: "Y", RFC: "XAXX010101000", Email: "x@example.com"}
 		if err := st.ActualizarProfesor(ctx, &ausente); !errors.Is(err, ErrNoEncontrado) {
 			t.Errorf("ActualizarProfesor(no-existe) error = %v, se esperaba ErrNoEncontrado", err)
 		}
@@ -191,8 +190,7 @@ func TestMateriasCRUD(t *testing.T) {
 		}
 		for nombre, m := range casos {
 			err := st.CrearMateria(ctx, &m)
-			var duplicado *ErrorDuplicado
-			if !errors.As(err, &duplicado) {
+			if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 				t.Errorf("CrearMateria con %s repetido error = %v, se esperaba ErrorDuplicado", nombre, err)
 			}
 		}
@@ -261,8 +259,7 @@ func TestCiclosCRUD(t *testing.T) {
 
 	t.Run("el nombre no se repite", func(t *testing.T) {
 		err := st.CrearCiclo(ctx, &domain.Ciclo{Nombre: "enero", Duracion: domain.CicloMensual, FechaInicio: "2028-01-03", FechaFin: "2028-01-30"})
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Errorf("CrearCiclo(nombre repetido) error = %v, se esperaba ErrorDuplicado", err)
 		}
 	})
@@ -284,8 +281,7 @@ func TestCiclosCRUD(t *testing.T) {
 		// Tomar el nombre de otro ciclo tampoco vale.
 		libre.Nombre = "Febrero"
 		err := st.ActualizarCiclo(ctx, &libre)
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Errorf("ActualizarCiclo(nombre tomado) error = %v, se esperaba ErrorDuplicado", err)
 		}
 	})

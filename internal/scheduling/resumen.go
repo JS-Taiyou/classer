@@ -1,7 +1,8 @@
 package scheduling
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
@@ -60,11 +61,8 @@ func DescribirHorario(bloques []domain.BloqueHorario) string {
 		}
 		diasDe[clave] = append(diasDe[clave], bloque.DiaSemana)
 	}
-	sort.Slice(orden, func(i, j int) bool {
-		if orden[i].inicio != orden[j].inicio {
-			return orden[i].inicio < orden[j].inicio
-		}
-		return orden[i].fin < orden[j].fin
+	slices.SortFunc(orden, func(a, b horario) int {
+		return cmp.Or(cmp.Compare(a.inicio, b.inicio), cmp.Compare(a.fin, b.fin))
 	})
 
 	partes := make([]string, 0, len(orden))
@@ -77,8 +75,8 @@ func DescribirHorario(bloques []domain.BloqueHorario) string {
 // unirDias nombra los días de una reunión en orden: "Lun", "Lun y Mié",
 // "Lun, Mié y Vie".
 func unirDias(dias []int) string {
-	dias = append([]int(nil), dias...)
-	sort.Ints(dias)
+	dias = slices.Clone(dias)
+	slices.Sort(dias)
 	abreviados := NombresDiasAbreviados()
 	nombres := make([]string, 0, len(dias))
 	for _, dia := range dias {

@@ -8,27 +8,21 @@ import {
   MateriasService,
   ProfesoresService,
   SedesService,
-  type GrupoEnLista,
+  TODOS_LOS_CICLOS,
+  VIGENTES,
 } from "@/lib/api"
 import { rutaAlCalendario } from "@/lib/calendario"
 import { DIAS, nombreDia } from "@/lib/horario"
-import { avisarCambioDeHorario } from "@/lib/eventos"
 import { enPlural } from "@/lib/listas"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { Buscador } from "@/components/Buscador"
-import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { EmptyState } from "@/components/EmptyState"
 import { FiltroSelect } from "@/components/FiltroSelect"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { toast } from "@/components/ui/toast"
 import { TablaGrupos } from "@/features/grupos/TablaGrupos"
-
-// Los dos valores especiales del filtro de ciclo: VIGENTES deja solo los
-// ciclos que no han terminado (lo habitual) y TODOS no filtra por ciclo.
-const VIGENTES = "__vigentes__"
-const TODOS = "__todos__"
+import { useEliminarGrupo } from "@/features/grupos/useEliminarGrupo"
 
 // GruposPage es la lista global de grupos, con búsqueda y filtros rápidos por
 // sede, materia, profesor, ciclo y día.
@@ -41,7 +35,6 @@ export function GruposPage() {
   const [profesorId, setProfesorId] = useState("")
   const [ciclo, setCiclo] = useState(VIGENTES)
   const [dia, setDia] = useState("")
-  const [aEliminar, setAEliminar] = useState<GrupoEnLista | null>(null)
 
   const { datos: catalogos } = useCarga(
     () => Promise.all([SedesService.Listar(""), MateriasService.Listar(""), ProfesoresService.Listar(""), CiclosService.Listar()]),
@@ -60,7 +53,7 @@ export function GruposPage() {
         sedeId,
         materiaId,
         profesorId,
-        cicloId: ciclo === VIGENTES || ciclo === TODOS ? "" : ciclo,
+        cicloId: ciclo === VIGENTES || ciclo === TODOS_LOS_CICLOS ? "" : ciclo,
         vigentes: ciclo === VIGENTES,
         dia: dia === "" ? 0 : Number(dia),
       }),
@@ -74,17 +67,9 @@ export function GruposPage() {
   const grupos = datos ?? []
   const hayFiltros =
     textoAplicado !== "" || sedeId !== "" || materiaId !== "" || profesorId !== "" || ciclo !== VIGENTES || dia !== ""
-  const sinCicloConcreto = ciclo === VIGENTES || ciclo === TODOS
+  const sinCicloConcreto = ciclo === VIGENTES || ciclo === TODOS_LOS_CICLOS
 
-  const confirmarBorrado = async () => {
-    if (!aEliminar) return
-    await GruposService.Eliminar(aEliminar.resumen.id)
-    fijarDatos((actuales) => (actuales ?? []).filter((g) => g.resumen.id !== aEliminar.resumen.id))
-    toast.success(`Grupo «${aEliminar.resumen.nombre}» eliminado`)
-    // Borrar un grupo puede resolver una colisión: el aviso se vuelve a consultar.
-    avisarCambioDeHorario()
-  }
-
+  const { pedirEliminar, dialogo } = useEliminarGrupo(fijarDatos)
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -127,7 +112,7 @@ export function GruposPage() {
           alCambiar={setCiclo}
           opciones={[
             { value: VIGENTES, label: "En curso y próximos" },
-            { value: TODOS, label: "Todos los ciclos" },
+            { value: TODOS_LOS_CICLOS, label: "Todos los ciclos" },
             ...ciclos.map((c) => ({ value: c.ciclo.id, label: `${c.ciclo.nombre} · ${etiquetaEstado(c.estado)}` })),
           ]}
         />
@@ -164,19 +149,11 @@ export function GruposPage() {
           mostrarSede
           mostrarCiclo
           alEditar={(g) => navigate(`/grupos/${g.resumen.id}/editar`)}
-          alEliminar={setAEliminar}
+          alEliminar={pedirEliminar}
         />
       ) : null}
 
-      {aEliminar ? (
-        <ConfirmDialog
-          abierto
-          titulo={`Eliminar el grupo «${aEliminar.resumen.nombre}»`}
-          descripcion="Se borrará el grupo con todo su horario. No se puede deshacer."
-          alCerrar={() => setAEliminar(null)}
-          alConfirmar={confirmarBorrado}
-        />
-      ) : null}
+      {dialogo}
     </div>
   )
 }

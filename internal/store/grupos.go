@@ -232,30 +232,26 @@ func (s *Store) NombreGrupoLibre(ctx context.Context, grupo *domain.Grupo, excep
 // revisarReferenciasDeGrupo comprueba que el grupo apunte a filas que existen
 // y que sus bloques solo usen aulas de la sede del grupo.
 func (s *Store) revisarReferenciasDeGrupo(ctx context.Context, grupo *domain.Grupo, bloques []domain.BloqueHorario) error {
-	for _, referencia := range []struct {
+	referencias := []struct {
 		modelo any
 		id     string
 	}{
 		{&domain.Sede{}, grupo.SedeID},
 		{&domain.Ciclo{}, grupo.CicloID},
 		{&domain.Materia{}, grupo.MateriaID},
-	} {
-		var conteo int64
-		err := s.db.WithContext(ctx).Model(referencia.modelo).Where("id = ?", referencia.id).Count(&conteo).Error
-		if err != nil {
-			return traducir(err)
-		}
-		if conteo == 0 {
-			return ErrReferenciaInvalida
-		}
 	}
 	if grupo.ProfesorID != nil {
-		var conteo int64
-		err := s.db.WithContext(ctx).Model(&domain.Profesor{}).Where("id = ?", *grupo.ProfesorID).Count(&conteo).Error
+		referencias = append(referencias, struct {
+			modelo any
+			id     string
+		}{&domain.Profesor{}, *grupo.ProfesorID})
+	}
+	for _, referencia := range referencias {
+		hay, err := hayFilas(s.db.WithContext(ctx).Model(referencia.modelo).Where("id = ?", referencia.id))
 		if err != nil {
-			return traducir(err)
+			return err
 		}
-		if conteo == 0 {
+		if !hay {
 			return ErrReferenciaInvalida
 		}
 	}

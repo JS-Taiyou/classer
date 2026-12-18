@@ -89,11 +89,7 @@ func (d Date) AgregarMeses(n int) Date {
 	t := d.Time()
 	primerDiaMesDestino := time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC)
 	ultimoDia := primerDiaMesDestino.AddDate(0, 1, -1).Day()
-	dia := t.Day()
-	if dia > ultimoDia {
-		dia = ultimoDia
-	}
-	return Date(primerDiaMesDestino.AddDate(0, 0, dia-1).Format(formatoFecha))
+	return Date(primerDiaMesDestino.AddDate(0, 0, min(t.Day(), ultimoDia)-1).Format(formatoFecha))
 }
 
 // UnDiaAntes devuelve la fecha del día anterior.

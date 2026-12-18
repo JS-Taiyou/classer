@@ -1,7 +1,9 @@
 package main
 
 import (
-	"sort"
+	"cmp"
+	"context"
+	"slices"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
 	"github.com/JS-Taiyou/classer/internal/scheduling"
@@ -59,12 +61,12 @@ type FichaDeProfesor struct {
 
 // Listar devuelve los profesores que coinciden con el texto de búsqueda, cada
 // uno con sus horas por semana y sus sedes.
-func (s *ProfesoresService) Listar(texto string) ([]ProfesorEnLista, error) {
+func (s *ProfesoresService) Listar(ctx context.Context, texto string) ([]ProfesorEnLista, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	profesores, err := st.ListarProfesores(ctx, store.FiltroProfesor{Texto: texto})
 	if err != nil {
@@ -101,12 +103,12 @@ func (s *ProfesoresService) Listar(texto string) ([]ProfesorEnLista, error) {
 }
 
 // Ficha devuelve un profesor con su carga semanal y sus grupos.
-func (s *ProfesoresService) Ficha(id string) (FichaDeProfesor, error) {
+func (s *ProfesoresService) Ficha(ctx context.Context, id string) (FichaDeProfesor, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return FichaDeProfesor{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	profesor, err := st.ObtenerProfesor(ctx, id)
 	if err != nil {
@@ -126,9 +128,6 @@ func (s *ProfesoresService) Ficha(id string) (FichaDeProfesor, error) {
 	// Los choques entre sus clases ya guardadas, de cualquier ciclo: son los
 	// mismos que cuenta el aviso de colisiones sin resolver.
 	ficha.Colisiones = scheduling.ColisionesExistentes(grupos, nil)
-	if ficha.Colisiones == nil {
-		ficha.Colisiones = []scheduling.Colision{}
-	}
 	for _, grupo := range grupos {
 		// Los grupos de ciclos terminados son historial: no se listan.
 		if scheduling.EstadoCiclo(grupo.Ciclo, hoy) == domain.CicloFinalizado {
@@ -136,27 +135,25 @@ func (s *ProfesoresService) Ficha(id string) (FichaDeProfesor, error) {
 		}
 		ficha.Grupos = append(ficha.Grupos, scheduling.ResumirGrupo(grupo, hoy))
 	}
-	// Por ciclo (los más antiguos primero), luego por materia y por grupo.
-	// Se ordena de la clave menor a la mayor para que la estable respete el orden.
-	claves := []func(scheduling.ResumenDeGrupo) string{
-		func(g scheduling.ResumenDeGrupo) string { return g.Nombre },
-		func(g scheduling.ResumenDeGrupo) string { return g.Materia },
-	}
-	for _, clave := range claves {
-		ficha.Grupos = domain.Ordenar(ficha.Grupos, clave)
-	}
+	// Por ciclo (los más antiguos primero) y, dentro de cada uno, por materia
+	// y por grupo.
 	inicioDe := make(map[string]domain.Date, len(grupos))
 	for _, grupo := range grupos {
 		inicioDe[grupo.Ciclo.ID] = grupo.Ciclo.FechaInicio
 	}
-	sort.SliceStable(ficha.Grupos, func(i, j int) bool {
-		return inicioDe[ficha.Grupos[i].CicloID].AntesDe(inicioDe[ficha.Grupos[j].CicloID])
+	comparar := domain.ComparadorDeTexto()
+	slices.SortStableFunc(ficha.Grupos, func(a, b scheduling.ResumenDeGrupo) int {
+		return cmp.Or(
+			cmp.Compare(inicioDe[a.CicloID], inicioDe[b.CicloID]),
+			comparar(a.Materia, b.Materia),
+			comparar(a.Nombre, b.Nombre),
+		)
 	})
 	return ficha, nil
 }
 
 // Crear guarda un profesor nuevo.
-func (s *ProfesoresService) Crear(entrada ProfesorEntrada) (domain.Profesor, error) {
+func (s *ProfesoresService) Crear(ctx context.Context, entrada ProfesorEntrada) (domain.Profesor, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Profesor{}, err
@@ -165,7 +162,7 @@ func (s *ProfesoresService) Crear(entrada ProfesorEntrada) (domain.Profesor, err
 	if errs := profesor.Validar(); !errs.Valida() {
 		return domain.Profesor{}, errorAPI(errs)
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.CrearProfesor(ctx, &profesor); err != nil {
 		return domain.Profesor{}, errorAPI(err)
@@ -174,7 +171,7 @@ func (s *ProfesoresService) Crear(entrada ProfesorEntrada) (domain.Profesor, err
 }
 
 // Actualizar guarda los campos editables de un profesor existente.
-func (s *ProfesoresService) Actualizar(id string, entrada ProfesorEntrada) (domain.Profesor, error) {
+func (s *ProfesoresService) Actualizar(ctx context.Context, id string, entrada ProfesorEntrada) (domain.Profesor, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.Profesor{}, err
@@ -184,7 +181,7 @@ func (s *ProfesoresService) Actualizar(id string, entrada ProfesorEntrada) (doma
 		return domain.Profesor{}, errorAPI(errs)
 	}
 	profesor.ID = id
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	if err := st.ActualizarProfesor(ctx, &profesor); err != nil {
 		return domain.Profesor{}, errorAPI(err)
@@ -194,24 +191,24 @@ func (s *ProfesoresService) Actualizar(id string, entrada ProfesorEntrada) (doma
 }
 
 // Eliminar borra un profesor que ya no tiene grupos.
-func (s *ProfesoresService) Eliminar(id string) error {
+func (s *ProfesoresService) Eliminar(ctx context.Context, id string) error {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	return errorAPI(st.EliminarProfesor(ctx, id))
 }
 
 // Dependencias cuenta qué otras filas dependen del profesor. Solo incluye las
 // que tienen elementos; un mapa vacío significa que se puede borrar.
-func (s *ProfesoresService) Dependencias(id string) (map[string]int, error) {
+func (s *ProfesoresService) Dependencias(ctx context.Context, id string) (map[string]int, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	uso, err := st.DependenciasProfesor(ctx, id)
 	return uso, errorAPI(err)

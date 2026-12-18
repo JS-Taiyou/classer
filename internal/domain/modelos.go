@@ -6,19 +6,14 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
+	"uuid"
 )
 
 // NuevoID genera el identificador de una fila nueva.
 // Se usan UUID v7 en texto: son únicos sin coordinación y conservan el orden
 // de creación, lo que ayuda a los índices.
 func NuevoID() string {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return uuid.New().String()
-	}
-	return id.String()
+	return uuid.NewV7().String()
 }
 
 // ErrorCampo señala un problema en un campo concreto de un formulario.

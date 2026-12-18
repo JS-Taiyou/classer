@@ -95,15 +95,13 @@ func verificarHorarios(datos *store.Datos, hoy domain.Date, cfg domain.Configura
 				continue
 			}
 			c := clase{
-				BloqueExistente: scheduling.BloqueExistente{
-					Bloque:      b,
-					GrupoID:     g.ID,
-					GrupoNombre: g.Nombre,
-					SedeID:      g.SedeID,
-					ProfesorID:  g.ProfesorID,
-					AulaID:      b.AulaID,
-				},
-				ciclo: ciclos[g.CicloID],
+				Bloque:      b,
+				GrupoID:     g.ID,
+				GrupoNombre: g.Nombre,
+				SedeID:      g.SedeID,
+				ProfesorID:  g.ProfesorID,
+				AulaID:      b.AulaID,
+				ciclo:       ciclos[g.CicloID],
 			}
 			if g.ProfesorID != nil {
 				porProfesor[*g.ProfesorID] = append(porProfesor[*g.ProfesorID], c)

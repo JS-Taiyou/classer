@@ -1,10 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
 	"github.com/JS-Taiyou/classer/internal/scheduling"
@@ -113,12 +114,12 @@ func (e GrupoEntrada) aGrupo(grupoID string) (*domain.Grupo, []domain.BloqueHora
 
 // Listar devuelve los grupos que pasan el filtro, del ciclo más reciente al
 // más antiguo y, dentro de cada ciclo, por sede, materia y nombre.
-func (s *GruposService) Listar(filtro FiltroGrupos) ([]GrupoEnLista, error) {
+func (s *GruposService) Listar(ctx context.Context, filtro FiltroGrupos) ([]GrupoEnLista, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	detalles, err := st.ListarGrupos(ctx, store.FiltroGrupo{
 		Texto:      filtro.Texto,
@@ -141,12 +142,8 @@ func (s *GruposService) Listar(filtro FiltroGrupos) ([]GrupoEnLista, error) {
 		}
 		lista = append(lista, item)
 	}
-	// Se ordena por varias claves aplicando ordenaciones estables de la más
-	// fina a la más gruesa: nombre, materia, sede y, al final, el ciclo.
-	lista = domain.Ordenar(lista, func(g GrupoEnLista) string { return g.Resumen.Nombre })
-	lista = domain.Ordenar(lista, func(g GrupoEnLista) string { return g.Resumen.Materia })
-	lista = domain.Ordenar(lista, func(g GrupoEnLista) string { return g.Resumen.Sede })
-	// Los ciclos van del más reciente al más antiguo, como en su propia lista.
+	// Los ciclos van del más reciente al más antiguo, como en su propia lista;
+	// dentro de cada ciclo, por sede, materia y nombre.
 	ciclos, err := st.ListarCiclos(ctx)
 	if err != nil {
 		return nil, errorAPI(err)
@@ -155,19 +152,25 @@ func (s *GruposService) Listar(filtro FiltroGrupos) ([]GrupoEnLista, error) {
 	for i, ciclo := range ciclos {
 		posicion[ciclo.ID] = i
 	}
-	sort.SliceStable(lista, func(i, j int) bool {
-		return posicion[lista[i].Resumen.CicloID] < posicion[lista[j].Resumen.CicloID]
+	comparar := domain.ComparadorDeTexto()
+	slices.SortStableFunc(lista, func(a, b GrupoEnLista) int {
+		return cmp.Or(
+			cmp.Compare(posicion[a.Resumen.CicloID], posicion[b.Resumen.CicloID]),
+			comparar(a.Resumen.Sede, b.Resumen.Sede),
+			comparar(a.Resumen.Materia, b.Resumen.Materia),
+			comparar(a.Resumen.Nombre, b.Resumen.Nombre),
+		)
 	})
 	return lista, nil
 }
 
 // Obtener devuelve un grupo por su identificador, con su horario.
-func (s *GruposService) Obtener(id string) (domain.GrupoDetalle, error) {
+func (s *GruposService) Obtener(ctx context.Context, id string) (domain.GrupoDetalle, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.GrupoDetalle{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	grupo, err := st.ObtenerGrupo(ctx, id)
 	return grupo, errorAPI(err)
@@ -175,7 +178,7 @@ func (s *GruposService) Obtener(id string) (domain.GrupoDetalle, error) {
 
 // SugerirNombre propone el nombre de un grupo nuevo de una materia en una sede
 // y un ciclo: «Materia – G n», con n siguiente a los que ya hay.
-func (s *GruposService) SugerirNombre(sedeID, materiaID, cicloID string) (string, error) {
+func (s *GruposService) SugerirNombre(ctx context.Context, sedeID, materiaID, cicloID string) (string, error) {
 	if sedeID == "" || materiaID == "" || cicloID == "" {
 		return "", nil
 	}
@@ -183,7 +186,7 @@ func (s *GruposService) SugerirNombre(sedeID, materiaID, cicloID string) (string
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	materia, err := st.ObtenerMateria(ctx, materiaID)
 	if err != nil {
@@ -200,12 +203,12 @@ func (s *GruposService) SugerirNombre(sedeID, materiaID, cicloID string) (string
 // sin guardar nada. La interfaz la llama mientras se edita para avisar en vivo.
 // exceptoGrupoID es el grupo que se está editando, para que no se compare
 // consigo mismo; va vacío cuando el grupo es nuevo.
-func (s *GruposService) Revisar(exceptoGrupoID string, entrada GrupoEntrada) (RevisionEnVivo, error) {
+func (s *GruposService) Revisar(ctx context.Context, exceptoGrupoID string, entrada GrupoEntrada) (RevisionEnVivo, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return RevisionEnVivo{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	revisado, err := s.revisarHorario(ctx, st, entrada, exceptoGrupoID)
 	return revisado, errorAPI(err)
@@ -215,7 +218,7 @@ func (s *GruposService) Revisar(exceptoGrupoID string, entrada GrupoEntrada) (Re
 // horario pisa una clase del profesor o se pasa de su máximo de horas, no se
 // guarda; si deja dos clases en sedes distintas demasiado seguidas, exige
 // confirmación.
-func (s *GruposService) Crear(entrada GrupoEntrada) (domain.GrupoDetalle, error) {
+func (s *GruposService) Crear(ctx context.Context, entrada GrupoEntrada) (domain.GrupoDetalle, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.GrupoDetalle{}, err
@@ -224,7 +227,7 @@ func (s *GruposService) Crear(entrada GrupoEntrada) (domain.GrupoDetalle, error)
 	if err := validarGrupo(grupo, bloques); err != nil {
 		return domain.GrupoDetalle{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 
 	var guardado domain.GrupoDetalle
@@ -250,12 +253,12 @@ func (s *GruposService) Crear(entrada GrupoEntrada) (domain.GrupoDetalle, error)
 
 // Actualizar guarda los campos editables de un grupo y reemplaza su horario.
 // El grupo no cambia de sede: se queda en la suya.
-func (s *GruposService) Actualizar(id string, entrada GrupoEntrada) (domain.GrupoDetalle, error) {
+func (s *GruposService) Actualizar(ctx context.Context, id string, entrada GrupoEntrada) (domain.GrupoDetalle, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return domain.GrupoDetalle{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	existente, err := st.ObtenerGrupo(ctx, id)
 	if err != nil {
@@ -289,12 +292,12 @@ func (s *GruposService) Actualizar(id string, entrada GrupoEntrada) (domain.Grup
 }
 
 // Eliminar borra un grupo y su horario.
-func (s *GruposService) Eliminar(id string) error {
+func (s *GruposService) Eliminar(ctx context.Context, id string) error {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	return errorAPI(st.EliminarGrupo(ctx, id))
 }
@@ -451,20 +454,16 @@ func decidirGuardado(revision scheduling.Revision, confirmarTraslado bool) error
 // que se pisan (ver scheduling.ColisionesExistentes). Es el aviso que la
 // interfaz mantiene a la vista en sus listados hasta que el usuario las
 // corrige. Va vacío si no hay ninguna.
-func (s *GruposService) ColisionesSinResolver() ([]scheduling.Colision, error) {
+func (s *GruposService) ColisionesSinResolver(ctx context.Context) ([]scheduling.Colision, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	grupos, err := st.GruposConProfesor(ctx)
 	if err != nil {
 		return nil, errorAPI(err)
 	}
-	colisiones := scheduling.ColisionesExistentes(grupos, nil)
-	if colisiones == nil {
-		colisiones = []scheduling.Colision{}
-	}
-	return colisiones, nil
+	return scheduling.ColisionesExistentes(grupos, nil), nil
 }

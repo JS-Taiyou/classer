@@ -166,8 +166,7 @@ func TestGruposCRUD(t *testing.T) {
 
 	t.Run("el nombre no se repite en el mismo ciclo y sede", func(t *testing.T) {
 		err := st.CrearGrupo(ctx, nuevo("  inglés – g1 "), []domain.BloqueHorario{enLinea(5)})
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Fatalf("CrearGrupo() con nombre repetido error = %v, se esperaba ErrorDuplicado", err)
 		}
 		// En la otra sede sí cabe: cada sede numera sus grupos.
@@ -236,8 +235,7 @@ func TestGruposCRUD(t *testing.T) {
 		}
 		otro.Nombre = "inglés – g2"
 		err = st.ActualizarGrupo(ctx, otro, []domain.BloqueHorario{enLinea(7)})
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Errorf("ActualizarGrupo() con nombre repetido error = %v, se esperaba ErrorDuplicado", err)
 		}
 		inexistente := nuevo("Inglés – G9")

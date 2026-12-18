@@ -101,26 +101,11 @@ func (s *Store) camposLibresDeProfesor(ctx context.Context, profesor *domain.Pro
 
 // EliminarProfesor borra un profesor que ya no tiene grupos.
 func (s *Store) EliminarProfesor(ctx context.Context, id string) error {
-	uso, err := s.DependenciasProfesor(ctx, id)
-	if err != nil {
-		return err
-	}
-	if len(uso) > 0 {
-		return &ErrorEnUso{Entidad: "el profesor", Uso: uso}
-	}
-	result := s.db.WithContext(ctx).Delete(&domain.Profesor{}, "id = ?", id)
-	return errSegunFilas(result)
+	return s.eliminarSiLibre(ctx, &domain.Profesor{}, id, "el profesor", s.DependenciasProfesor)
 }
 
 // DependenciasProfesor cuenta cuántos grupos dependen del profesor. El mapa
 // queda vacío si se puede borrar.
 func (s *Store) DependenciasProfesor(ctx context.Context, id string) (map[string]int, error) {
-	var conteo int64
-	if err := s.db.WithContext(ctx).Model(&domain.Grupo{}).Where("profesor_id = ?", id).Count(&conteo).Error; err != nil {
-		return nil, traducir(err)
-	}
-	if conteo == 0 {
-		return map[string]int{}, nil
-	}
-	return map[string]int{"grupos": int(conteo)}, nil
+	return s.filasQueApuntanA(ctx, &domain.Grupo{}, "profesor_id", "grupos", id)
 }

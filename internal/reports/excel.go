@@ -4,15 +4,14 @@ package reports
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
 	"github.com/JS-Taiyou/classer/internal/scheduling"
 	"github.com/xuri/excelize/v2"
-	"golang.org/x/text/collate"
-	"golang.org/x/text/language"
 )
 
 // NombreHojaProfesores es la hoja final del libro, con todos los profesores.
@@ -134,12 +133,9 @@ func hojaDeSede(f *excelize.File, e estilos, hoja string, grupos []domain.GrupoD
 	ultima, _ := excelize.ColumnNumberToName(len(titulos))
 
 	// Por materia y luego por grupo, con el orden del español.
-	c := collate.New(language.Spanish)
-	sort.SliceStable(grupos, func(i, j int) bool {
-		if orden := c.CompareString(grupos[i].Materia.Nombre, grupos[j].Materia.Nombre); orden != 0 {
-			return orden < 0
-		}
-		return c.CompareString(grupos[i].Grupo.Nombre, grupos[j].Grupo.Nombre) < 0
+	comparar := domain.ComparadorDeTexto()
+	slices.SortStableFunc(grupos, func(a, b domain.GrupoDetalle) int {
+		return cmp.Or(comparar(a.Materia.Nombre, b.Materia.Nombre), comparar(a.Grupo.Nombre, b.Grupo.Nombre))
 	})
 
 	totalMin := 0
@@ -148,7 +144,7 @@ func hojaDeSede(f *excelize.File, e estilos, hoja string, grupos []domain.GrupoD
 		for _, bloque := range bloquesOrdenados(grupo) {
 			porDia[bloque.DiaSemana] = append(porDia[bloque.DiaSemana], textoBloque(bloque, grupo.Aulas))
 		}
-		valores := []interface{}{grupo.Grupo.Nombre, grupo.Materia.Nombre, nombreProfesor(grupo.Profesor)}
+		valores := []any{grupo.Grupo.Nombre, grupo.Materia.Nombre, nombreProfesor(grupo.Profesor)}
 		for dia := 1; dia <= 7; dia++ {
 			valores = append(valores, strings.Join(porDia[dia], "\n\n"))
 		}
@@ -165,7 +161,7 @@ func hojaDeSede(f *excelize.File, e estilos, hoja string, grupos []domain.GrupoD
 	if len(grupos) > 0 {
 		ultimaFila := len(grupos) + 1
 		// Debajo de los grupos, la suma de horas de la sede.
-		filaTotal := make([]interface{}, len(titulos))
+		filaTotal := make([]any, len(titulos))
 		filaTotal[0] = etiquetaTotal
 		filaTotal[len(filaTotal)-1] = horas(totalMin)
 		celda, _ := excelize.CoordinatesToCellName(1, ultimaFila+1)
@@ -237,7 +233,7 @@ func hojaDeProfesores(f *excelize.File, e estilos, datos DatosCiclo) error {
 		for _, sede := range miCarga.sedes {
 			sedes = append(sedes, sede)
 		}
-		valores := []interface{}{
+		valores := []any{
 			profesor.NombreCompleto(),
 			profesor.Email,
 			strings.Join(profesor.Telefonos, ", "),
@@ -277,12 +273,9 @@ func hojaDeProfesores(f *excelize.File, e estilos, datos DatosCiclo) error {
 
 // bloquesOrdenados devuelve los bloques por día y por hora de inicio.
 func bloquesOrdenados(grupo domain.GrupoDetalle) []domain.BloqueHorario {
-	bloques := append([]domain.BloqueHorario(nil), grupo.Bloques...)
-	sort.SliceStable(bloques, func(i, j int) bool {
-		if bloques[i].DiaSemana != bloques[j].DiaSemana {
-			return bloques[i].DiaSemana < bloques[j].DiaSemana
-		}
-		return bloques[i].InicioMin < bloques[j].InicioMin
+	bloques := slices.Clone(grupo.Bloques)
+	slices.SortStableFunc(bloques, func(a, b domain.BloqueHorario) int {
+		return cmp.Or(cmp.Compare(a.DiaSemana, b.DiaSemana), cmp.Compare(a.InicioMin, b.InicioMin))
 	})
 	return bloques
 }

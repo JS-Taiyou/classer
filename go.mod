@@ -1,10 +1,9 @@
 module github.com/JS-Taiyou/classer
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/go-gormigrate/gormigrate/v2 v2.1.7
-	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/xuri/excelize/v2 v2.11.1

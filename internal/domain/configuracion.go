@@ -38,7 +38,7 @@ func (Configuracion) TableName() string { return "configuracion" }
 // ConfiguracionPorDefecto devuelve los ajustes con sus valores iniciales.
 func ConfiguracionPorDefecto() Configuracion {
 	return Configuracion{
-		Modelo:                  Modelo{ID: IDConfiguracion},
+		ID:                      IDConfiguracion,
 		DuracionCicloPorDefecto: DefaultDuracionCiclo,
 		MaximoHorasProfesor:     DefaultMaximoHorasProfesor,
 		MargenEntreSedesMin:     DefaultMargenEntreSedesMin,

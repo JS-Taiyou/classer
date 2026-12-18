@@ -1,6 +1,10 @@
 package scheduling
 
-import "github.com/JS-Taiyou/classer/internal/domain"
+import (
+	"slices"
+
+	"github.com/JS-Taiyou/classer/internal/domain"
+)
 
 // BloqueExistente es un bloque ya guardado, acompañado de los datos de su
 // grupo para poder explicar un conflicto en la interfaz.
@@ -64,8 +68,7 @@ func Conflictos(candidatos []domain.BloqueHorario, existentes []BloqueExistente)
 func ConflictosInternos(candidatos []domain.BloqueHorario) []Conflicto {
 	var conflictos []Conflicto
 	for i, candidato := range candidatos {
-		for j := 0; j < i; j++ {
-			otro := candidatos[j]
+		for otro := range slices.Values(candidatos[:i]) {
 			if !SeSolapan(candidato, otro) {
 				continue
 			}

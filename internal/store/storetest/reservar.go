@@ -51,7 +51,7 @@ func nombreDeLaBase(dsn string) string {
 	if u, err := url.Parse(dsn); err == nil && u.Path != "" {
 		return strings.TrimPrefix(u.Path, "/")
 	}
-	for _, parte := range strings.Fields(dsn) {
+	for parte := range strings.FieldsSeq(dsn) {
 		if valor, ok := strings.CutPrefix(parte, "dbname="); ok {
 			return valor
 		}

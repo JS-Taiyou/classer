@@ -109,24 +109,21 @@ func TestValidaciones(t *testing.T) {
 		t.Errorf("un ciclo que termina antes de empezar debe fallar en fechaFin, dio %v", errs)
 	}
 	// Los ciclos son globales: no llevan sede.
-	if _, tiene := reflect.TypeOf(Ciclo{}).FieldByName("SedeID"); tiene {
+	if _, tiene := reflect.TypeFor[Ciclo]().FieldByName("SedeID"); tiene {
 		t.Error("Ciclo ya no debería tener SedeID")
 	}
 }
 
 const enBlanco = "   "
 
-// punteroDe devuelve un puntero al texto, para los campos opcionales.
-func punteroDe(texto string) *string { return &texto }
-
 func TestMateriaNormalizarYValidar(t *testing.T) {
-	m := Materia{Nombre: "  Inglés I  ", Codigo: punteroDe("  ING-101  "), Descripcion: " x ", Color: " #2563EB "}
+	m := Materia{Nombre: "  Inglés I  ", Codigo: new("  ING-101  "), Descripcion: " x ", Color: " #2563EB "}
 	m.Normalizar()
 	if m.Nombre != "Inglés I" || m.Codigo == nil || *m.Codigo != "ING-101" || m.Descripcion != "x" || m.Color != "#2563eb" {
 		t.Errorf("Normalizar() dejó la materia en %+v (código %v)", m, m.Codigo)
 	}
 	// Un código en blanco equivale a no tener código.
-	sinCodigo := Materia{Nombre: "Inglés I", Codigo: punteroDe("  ")}
+	sinCodigo := Materia{Nombre: "Inglés I", Codigo: new("  ")}
 	sinCodigo.Normalizar()
 	if sinCodigo.Codigo != nil {
 		t.Errorf("un código en blanco debe quedar sin código, quedó %q", *sinCodigo.Codigo)

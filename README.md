@@ -57,7 +57,7 @@ Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap d
 
 ## Requisitos
 
-- Go 1.26 o superior
+- Go 1.27 o superior
 - Node.js 20.18 o superior y npm
 - PostgreSQL: una base de datos propia y un usuario con permisos sobre ella
 - En macOS, las Command Line Tools de Xcode

@@ -13,7 +13,8 @@ guarda todo en PostgreSQL; la interfaz es React con shadcn/ui.
 ## Mapa del proyecto
 
 ```text
-main.go                  Arranque: configuración, conexión, servicios, ventana.
+main.go                  Arranque: configuración, conexión, servicios, ventana y
+                         cómo viaja el detalle de un error (MarshalError).
 conexion.go              Conexión activa a la BD, plazos de llamada y ErrorAPI.
 app_service.go           Estado de la conexión (probar, guardar).
 sedes_service.go         SedesService: lo que la interfaz puede llamar.
@@ -45,6 +46,7 @@ internal/
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
   seed/                  Datos de demostración y su comprobación.
   config/                Configuración local (DSN), fuera del repositorio.
+                         Se guarda en un archivo aparte y se reemplaza.
 cmd/seed/                Comando que carga los datos de demostración.
 frontend/
   bindings/              GENERADO por Wails. No se edita a mano.
@@ -83,6 +85,8 @@ build/                   Assets de compilación de Wails. Generados: no editar a
 | Cargar datos de demostración | `go run ./cmd/seed` (con `-reemplazar` si la base ya tiene datos) |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
 | Revisión estática | `go vet . ./cmd/... ./internal/...` y `go vet -tags server .` |
+| Más análisis | `go run honnef.co/go/tools/cmd/staticcheck@latest . ./cmd/... ./internal/...` |
+| Idiomas modernos | `go run golang.org/x/tools/go/analysis/passes/modernize/cmd/modernize@latest . ./cmd/... ./internal/...` y `go fix -diff . ./cmd/... ./internal/...` |
 | Formato | `gofmt -l *.go cmd internal` |
 | Tipos del frontend | `cd frontend && npx tsc --noEmit` |
 | Compilar el frontend | `cd frontend && npm run build` |
@@ -98,6 +102,10 @@ go test . ./cmd/... ./internal/...
 
 `go build ./...` y `go vet ./...` fallan sin querer: incluyen `build/ios`, un
 paquete de Wails que solo compila en macOS. Usa siempre `. ./cmd/... ./internal/...`.
+
+Los cuatro análisis (vet, staticcheck, modernize y `go fix -diff`) deben
+salir limpios antes de entregar. `go fix` sin `-diff` aplica los modernizadores.
+No corras ninguno sobre `./...`: incluye `build/`, que es de Wails.
 
 El paquete `main` tiene dos archivos con el mismo nombre de función y distinto
 tag (`exportar_escritorio.go`, `!server`; `exportar_servidor.go`, `server`).
@@ -131,6 +139,8 @@ falla al escribirlo. Sin cerrar la app del usuario:
   (o `tiendaDePrueba(t)`, que ya lo hace): es un candado de PostgreSQL que hace
   esperar a un paquete hasta que el anterior terminó. Sin él, `go test` con
   varios paquetes a la vez se pisan entre sí.
+- Los métodos de servicio reciben un `context.Context` el primero: en los tests
+  pásales `t.Context()`.
 - Los tests de los servicios (paquete `main`) parten de
   `nuevaTiendaDeServicio(t)`: carga el seed en la base de pruebas y **deja los
   ajustes globales por defecto**. Los ajustes no son parte del seed y quedan
@@ -152,12 +162,21 @@ componente React → src/lib/api.ts → frontend/bindings (generado)
    genera `frontend/bindings/github.com/JS-Taiyou/classer/<servicio>.ts`.
 2. El servicio es una capa fina: pide la tienda a `conexion`, valida con
    `domain`, delega en `store` y traduce el error con `errorAPI`.
-3. El frontend importa **solo** desde `@/lib/api`, nunca directo de `bindings/`.
+3. Todo método de servicio que toca la base recibe `ctx context.Context` el
+   primero. Wails lo inyecta y no aparece en los bindings. Con
+   `contextoDeLlamada(ctx)` se le pone el plazo de la llamada y **solo con ese
+   contexto** se consulta la base: si la interfaz cancela la llamada, se
+   cancela la consulta.
+4. El frontend importa **solo** desde `@/lib/api`, nunca directo de `bindings/`.
 
 ## Errores
 
-Los servicios devuelven `*ErrorAPI`, cuyo mensaje es JSON:
+Los servicios devuelven `*ErrorAPI`. `Error()` es el mensaje que se lee; el
+detalle viaja aparte: `main.go` registra `MarshalError: marshalingDeError`, que
+es lo que Wails deja en la propiedad `cause` de la excepción en JavaScript.
+Así, la excepción trae `message` legible y `cause` con
 `{"tipo": "...", "mensaje": "...", "errores": [...], "uso": {...}, "revision": {...}}`.
+No metas JSON en `Error()`: es lo que se registra y lo que envuelve `%w`.
 
 | `tipo` | Cuándo | Qué trae |
 |---|---|---|
@@ -177,8 +196,10 @@ en vivo; la interfaz lo pinta igual en los dos casos.
 `colisiones` son `scheduling.Colision`: cada choque trae al profesor, el día y
 el tramo, y las clases que compiten (grupo, materia, sede, ciclo).
 
-En el frontend, `aErrorApi(e)` lo interpreta. Un error que llega como `interno`
-significa que alguien devolvió un `error` sin pasar por `errorAPI`.
+En el frontend, `aErrorApi(e)` lee `cause`. Lo que no trae `cause` (un fallo de
+la red o de la propia llamada) sale como `interno`. Un error de servicio que
+llega como `interno` significa que alguien devolvió un `error` sin pasar por
+`errorAPI`.
 
 ## Convenciones
 
@@ -189,6 +210,22 @@ significa que alguien devolvió un `error` sin pasar por `errorAPI`.
   `SedesService.Listar`).
 - **Inglés en lo técnico**: `store`, `config`, `router`, `hooks`, `createdAt`.
 
+### Go: versión y estilo
+
+- `go.mod` exige **Go 1.27**. UUID con el paquete estándar `uuid`
+  (`uuid.NewV7()`), sin dependencia externa.
+- Errores tipados con `errors.AsType[T](err)`, no con `errors.As` y una
+  variable aparte.
+- Puntero a un valor: `new(valor)`. Clave de un campo incrustado en un literal:
+  `domain.Ciclo{ID: "…"}`, no `domain.Ciclo{Modelo: domain.Modelo{ID: "…"}}`.
+- Rangos: `for range n`, `slices.Values`, `slices.Contains`, `min` y `max`.
+- Orden de listas en Go (ver «Base de datos: portabilidad»): una clave,
+  `domain.Ordenar`; varias, un solo `slices.SortStableFunc` con `cmp.Or`.
+- Una lista que viaja a la interfaz nace vacía y no nula (`[]T{}`): los
+  bindings la tipan como `T[] | null`, pero el frontend no debería tener que
+  pensar en `null` por una lista simplemente vacía. Los parches «si es nil,
+  hazla vacía» van en la función que la produce, no en cada llamador.
+
 ### Para añadir una rebanada (por ejemplo, Grupos)
 
 Profesores es la referencia completa de estos pasos: `profesores_service.go`,
@@ -198,12 +235,18 @@ Profesores es la referencia completa de estos pasos: `profesores_service.go`,
    y `Validar()`. Añádelo a `Modelos()`.
 2. Si hace falta, una **migración nueva** al final de `migraciones`.
 3. Repositorio en `internal/store/<entidad>.go`, con tests en `<entidad>_test.go`.
-   Borrado: primero cuenta dependencias (`Dependencias<Entidad>`) y, si hay,
-   devuelve `ErrorEnUso`; la interfaz lo explica en el diálogo de confirmación.
+   Borrado: `eliminarSiLibre` cuenta las dependencias (`Dependencias<Entidad>`,
+   con `filasQueApuntanA`) y, si hay, devuelve `ErrorEnUso`; la interfaz lo
+   explica en el diálogo de confirmación. Si otra fila empieza a usarla entre
+   el conteo y el borrado, la clave foránea lo impide y el error vuelve a
+   explicar qué la usa.
 4. Servicio en `<entidad>_service.go` y registro en `main.go`. Lo que se puede
-   editar entra como `<Entidad>Entrada` y se convierte con `a<Entidad>()`.
+   editar entra como `<Entidad>Entrada` y se convierte con `a<Entidad>()`. El
+   método recibe `ctx context.Context` el primero y llama a la base con
+   `contextoDeLlamada(ctx)`.
 5. Regenera bindings y re-exporta en `src/lib/api.ts`.
-6. Página en `src/features/<entidad>/` y ruta en `src/app/router.tsx`.
+6. Página en `src/features/<entidad>/` y ruta en `src/app/router.tsx`, con
+   `pagina()`.
 
 En el frontend, cada entidad sigue el mismo patrón de tres piezas:
 
@@ -336,6 +379,15 @@ conecta a PostgreSQL. Para eso:
 - Orden por nombre: en Go con `domain.Ordenar()`, no con `ORDER BY` (el
   collation cambia por servidor). Por fecha sí vale `ORDER BY`: las fechas son
   texto ISO y ordenan igual en cualquier dialecto.
+- Orden por varias claves: `comparar := domain.ComparadorDeTexto()` y **un solo**
+  `slices.SortStableFunc` con `cmp.Or(...)`, de la clave más gruesa a la más
+  fina. No encadenes varias ordenaciones estables de la fina a la gruesa: es el
+  truco que este proyecto tenía y cuesta leer. El comparador se crea por cada
+  ordenación a propósito: el cotejo de `x/text` guarda estado y no es seguro
+  entre goroutines.
+- `traducir()` pasa los errores de la base a los del paquete. PostgreSQL
+  responde `23001` (no `23503`) cuando una clave foránea con `RESTRICT` impide
+  borrar, y la traducción de GORM no la reconoce: `traducir` la mira también.
 - Unicidad sin distinguir mayúsculas: se revisa en la aplicación; el índice
   único de la base es la última línea de defensa. Otra forma de lograrlo es
   normalizar antes de guardar: el RFC va en mayúsculas, el correo y el color de
@@ -374,9 +426,13 @@ En producción la base está en Neon, en la nube.
   - `DropdownMenuLabel` y `SelectLabel` **deben** ir dentro de su
     `*Group`; si no, la aplicación se rompe al abrir el menú.
   - Un control deshabilitado dentro de un tooltip va envuelto en un `span`
-    (ver `src/components/ProximoHito.tsx`).
+    (`src/components/NoDisponible.tsx`).
 - Rutas con hash (`createHashRouter`): la interfaz se sirve desde el esquema
-  propio de la ventana.
+  propio de la ventana. Cada página es una ruta perezosa, declarada con
+  `pagina(async () => (await import("…/ruta")).Pagina)`: su código se carga la
+  primera vez que se visita y el paquete inicial no se trae toda la app.
+- `useCarga` cancela la carga que queda obsoleta, y con ella la consulta en el
+  backend (Wails deja cancelar sus promesas). No añadas otro centinela.
 - Los campos de fecha son `<Input type="date">`, cuyo valor ya es `AAAA-MM-DD`,
   el formato del backend. No hay que convertir.
 - Los de hora son `<Input type="time">`, que exige `HH:MM` con cero a la
@@ -434,6 +490,12 @@ aulas, con filtros que se combinan y «Ver en calendario» para los grupos.
 Los cuatro hitos del plan están hechos. Queda lo del roadmap posterior (§13 del
 spec). El detalle y los criterios de aceptación de cada hito están en
 `docs/SPEC.md`.
+
+Después de H4 hubo una vuelta de revisión (rama `revision-general`), sin
+cambiar lo que hace la aplicación: errores y contexto según el contrato de
+Wails v3.1, Go 1.27, orden por varias claves en una sola pasada, borrados a
+prueba de carrera, configuración guardada de forma atómica, rutas perezosas y
+cancelación de cargas obsoletas.
 
 ## Entorno de desarrollo verificado
 

@@ -31,9 +31,7 @@ func de(id, nombre string, ciclo domain.Ciclo, profesor domain.Profesor, bloques
 
 // profesorDe da de alta un profesor de prueba.
 func profesorDe(id, nombres, apellidos string) domain.Profesor {
-	p := domain.Profesor{Nombres: nombres, Apellidos: apellidos}
-	p.ID = id
-	return p
+	return domain.Profesor{ID: id, Nombres: nombres, Apellidos: apellidos}
 }
 
 var (
@@ -159,7 +157,7 @@ func TestColisionesExistentes(t *testing.T) {
 		t.Run(caso.nombre, func(t *testing.T) {
 			colisiones := ColisionesExistentes(caso.grupos, nil)
 			if caso.ninguna {
-				if colisiones != nil {
+				if len(colisiones) != 0 {
 					t.Fatalf("no debió haber colisiones, salieron %+v", colisiones)
 				}
 				return
@@ -177,8 +175,7 @@ func TestColisionesExistentes(t *testing.T) {
 }
 
 func TestColisionTraeLosDatosParaExplicarla(t *testing.T) {
-	ciclo := domain.Ciclo{Nombre: "Diciembre 2026", FechaInicio: "2026-12-10", FechaFin: "2027-01-08"}
-	ciclo.ID = "ciclo1"
+	ciclo := domain.Ciclo{ID: "ciclo1", Nombre: "Diciembre 2026", FechaInicio: "2026-12-10", FechaFin: "2027-01-08"}
 	grupoA := de("g1", "Inglés Intermedio – G1", ciclo, ana, clase("b1", 1, 10*60, 120))
 	grupoA.Materia.Color = "#2563eb"
 	grupoB := de("g2", "Inglés Básico – G1", ciclo, ana, clase("b2", 1, 11*60, 120))

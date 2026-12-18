@@ -1,7 +1,8 @@
 package scheduling
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
@@ -43,7 +44,7 @@ func (c Colision) clave() string {
 	for _, clase := range c.Clases {
 		ids = append(ids, clase.BloqueID)
 	}
-	sort.Strings(ids)
+	slices.Sort(ids)
 	return strings.Join(ids, "|")
 }
 
@@ -81,7 +82,7 @@ func (c claseGuardada) enColision() ClaseEnColision {
 //
 // Una colisión reúne las clases que se pisan en cadena: si A pisa a B y B pisa
 // a C, las tres compiten por el mismo horario y cuentan como una sola. Va
-// ordenada por profesor, día y hora. Devuelve nil si no hay ninguna.
+// ordenada por profesor, día y hora, y vacía (no nula) si no hay ninguna.
 func ColisionesExistentes(grupos []domain.GrupoDetalle, involucra func(domain.GrupoDetalle) bool) []Colision {
 	porProfesor := map[string][]claseGuardada{}
 	var profesores []domain.Profesor
@@ -100,8 +101,8 @@ func ColisionesExistentes(grupos []domain.GrupoDetalle, involucra func(domain.Gr
 		}
 	}
 
-	var colisiones []Colision
-	for _, profesor := range domain.Ordenar(profesores, func(p domain.Profesor) string { return p.Apellidos + ", " + p.Nombres }) {
+	colisiones := []Colision{}
+	for _, profesor := range domain.Ordenar(profesores, domain.Profesor.ClaveDeOrden) {
 		porDia := map[int][]claseGuardada{}
 		for _, clase := range porProfesor[profesor.ID] {
 			porDia[clase.bloque.DiaSemana] = append(porDia[clase.bloque.DiaSemana], clase)
@@ -110,12 +111,11 @@ func ColisionesExistentes(grupos []domain.GrupoDetalle, involucra func(domain.Gr
 			clases := porDia[dia]
 			// Por hora de inicio y, a la misma hora, por nombre del grupo: el
 			// orden no depende de lo que devuelva la base.
-			sort.SliceStable(clases, func(i, j int) bool {
-				a, b := clases[i], clases[j]
-				if a.bloque.InicioMin != b.bloque.InicioMin {
-					return a.bloque.InicioMin < b.bloque.InicioMin
-				}
-				return a.grupo.Grupo.Nombre < b.grupo.Grupo.Nombre
+			slices.SortStableFunc(clases, func(a, b claseGuardada) int {
+				return cmp.Or(
+					cmp.Compare(a.bloque.InicioMin, b.bloque.InicioMin),
+					cmp.Compare(a.grupo.Grupo.Nombre, b.grupo.Grupo.Nombre),
+				)
 			})
 			// Cada clase se visita una sola vez: la primera de un conjunto de
 			// clases enlazadas abre su colisión y arrastra a las demás.

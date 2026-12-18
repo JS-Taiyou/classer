@@ -64,28 +64,13 @@ func (s *Store) ActualizarCiclo(ctx context.Context, ciclo *domain.Ciclo) error 
 
 // EliminarCiclo borra un ciclo que ya no tiene grupos.
 func (s *Store) EliminarCiclo(ctx context.Context, id string) error {
-	uso, err := s.DependenciasCiclo(ctx, id)
-	if err != nil {
-		return err
-	}
-	if len(uso) > 0 {
-		return &ErrorEnUso{Entidad: "el ciclo", Uso: uso}
-	}
-	result := s.db.WithContext(ctx).Delete(&domain.Ciclo{}, "id = ?", id)
-	return errSegunFilas(result)
+	return s.eliminarSiLibre(ctx, &domain.Ciclo{}, id, "el ciclo", s.DependenciasCiclo)
 }
 
-// DependenciasCiclo cuenta cuántos grupos dependen del ciclo. El mapa queda
-// vacío si se puede borrar.
+// DependenciasCiclo cuenta cuántos grupos dependen del ciclo. El mapa
+// queda vacío si se puede borrar.
 func (s *Store) DependenciasCiclo(ctx context.Context, id string) (map[string]int, error) {
-	var conteo int64
-	if err := s.db.WithContext(ctx).Model(&domain.Grupo{}).Where("ciclo_id = ?", id).Count(&conteo).Error; err != nil {
-		return nil, traducir(err)
-	}
-	if conteo == 0 {
-		return map[string]int{}, nil
-	}
-	return map[string]int{"grupos": int(conteo)}, nil
+	return s.filasQueApuntanA(ctx, &domain.Grupo{}, "ciclo_id", "grupos", id)
 }
 
 // GruposDeCiclo devuelve los grupos de un ciclo, completos (ver cargarGrupos).

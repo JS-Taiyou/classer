@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/JS-Taiyou/classer/internal/domain"
 	"github.com/JS-Taiyou/classer/internal/scheduling"
 	"github.com/JS-Taiyou/classer/internal/store"
@@ -15,7 +17,7 @@ type BusquedaService struct {
 // Buscar devuelve lo que cumple los criterios (ver
 // scheduling.CriteriosDeBusqueda). Solo la lista de lo pedido trae resultados;
 // las demás van vacías.
-func (s *BusquedaService) Buscar(tipo scheduling.TipoDeResultado, criterios scheduling.CriteriosDeBusqueda) (scheduling.ResultadoDeBusqueda, error) {
+func (s *BusquedaService) Buscar(ctx context.Context, tipo scheduling.TipoDeResultado, criterios scheduling.CriteriosDeBusqueda) (scheduling.ResultadoDeBusqueda, error) {
 	if !tipo.Valida() {
 		return scheduling.ResultadoDeBusqueda{}, &ErrorAPI{
 			Tipo:    tipoValidacion,
@@ -29,7 +31,7 @@ func (s *BusquedaService) Buscar(tipo scheduling.TipoDeResultado, criterios sche
 	if err != nil {
 		return scheduling.ResultadoDeBusqueda{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 	// Lo que es propio del grupo lo filtra la consulta; lo que es de sus
 	// clases y las horas de cada resultado, scheduling.

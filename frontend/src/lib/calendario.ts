@@ -14,7 +14,7 @@ export const COLOREAR_POR: ReadonlyArray<{ value: ColorearPor; label: string }> 
 
 // COLOR_SIN_ASIGNAR es el de las clases sin profesor cuando se colorea por
 // profesor.
-export const COLOR_SIN_ASIGNAR = "var(--muted-foreground)"
+const COLOR_SIN_ASIGNAR = "var(--muted-foreground)"
 
 // TramoOcupado es lo que una clase ocupa en su día, descanso incluido.
 export interface TramoOcupado {

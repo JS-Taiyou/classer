@@ -173,7 +173,7 @@ func TestSedesCRUD(t *testing.T) {
 	})
 
 	t.Run("actualizar", func(t *testing.T) {
-		cambio := domain.Sede{Modelo: domain.Modelo{ID: norte.ID}, Nombre: "Sede Norte Centro", Direccion: "Calle 1"}
+		cambio := domain.Sede{ID: norte.ID, Nombre: "Sede Norte Centro", Direccion: "Calle 1"}
 		if err := st.ActualizarSede(ctx, &cambio); err != nil {
 			t.Fatalf("ActualizarSede() error = %v", err)
 		}
@@ -181,7 +181,7 @@ func TestSedesCRUD(t *testing.T) {
 		if obtenida.Nombre != "Sede Norte Centro" || obtenida.Direccion != "Calle 1" {
 			t.Errorf("la sede no se actualizó: %+v", obtenida)
 		}
-		ausente := domain.Sede{Modelo: domain.Modelo{ID: "no-existe"}, Nombre: "X"}
+		ausente := domain.Sede{ID: "no-existe", Nombre: "X"}
 		if err := st.ActualizarSede(ctx, &ausente); !errors.Is(err, ErrNoEncontrado) {
 			t.Errorf("ActualizarSede(no-existe) error = %v, se esperaba ErrNoEncontrado", err)
 		}
@@ -189,8 +189,7 @@ func TestSedesCRUD(t *testing.T) {
 
 	t.Run("nombre duplicado", func(t *testing.T) {
 		err := st.CrearSede(ctx, &domain.Sede{Nombre: "sede sur"})
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Errorf("CrearSede(duplicada) error = %v, se esperaba ErrorDuplicado", err)
 		}
 	})
@@ -227,8 +226,7 @@ func TestAulasCRUD(t *testing.T) {
 		crear(norte.ID, "101", 30)
 		crear(sur.ID, "101", 25)
 		err := st.CrearAula(ctx, &domain.Aula{SedeID: norte.ID, Nombre: "101"})
-		var duplicado *ErrorDuplicado
-		if !errors.As(err, &duplicado) {
+		if _, ok := errors.AsType[*ErrorDuplicado](err); !ok {
 			t.Errorf("CrearAula(duplicada) error = %v, se esperaba ErrorDuplicado", err)
 		}
 	})
@@ -296,16 +294,16 @@ func TestLaBaseRechazaBloquesInvalidos(t *testing.T) {
 	ctx := context.Background()
 	sede := nuevaSede(t, st, "Sede Norte")
 
-	materia := domain.Materia{Modelo: domain.Modelo{ID: domain.NuevoID()}, Nombre: "Matemáticas I"}
+	materia := domain.Materia{ID: domain.NuevoID(), Nombre: "Matemáticas I"}
 	ciclo := domain.Ciclo{
-		Modelo:      domain.Modelo{ID: domain.NuevoID()},
+		ID:          domain.NuevoID(),
 		Nombre:      "T1",
 		Duracion:    domain.CicloTrimestral,
 		FechaInicio: "2026-09-01",
 		FechaFin:    "2026-11-30",
 	}
 	grupo := domain.Grupo{
-		Modelo:    domain.Modelo{ID: domain.NuevoID()},
+		ID:        domain.NuevoID(),
 		SedeID:    sede.ID,
 		CicloID:   ciclo.ID,
 		MateriaID: materia.ID,
@@ -367,7 +365,7 @@ func TestLaBaseRechazaBloquesInvalidos(t *testing.T) {
 
 	t.Run("no se referencia un ciclo inexistente", func(t *testing.T) {
 		huerfano := domain.Grupo{
-			Modelo:    domain.Modelo{ID: domain.NuevoID()},
+			ID:        domain.NuevoID(),
 			SedeID:    sede.ID,
 			CicloID:   "no-existe",
 			MateriaID: materia.ID,
@@ -378,4 +376,33 @@ func TestLaBaseRechazaBloquesInvalidos(t *testing.T) {
 			t.Errorf("crear grupo con ciclo inexistente error = %v, se esperaba ErrForeignKeyViolated", err)
 		}
 	})
+}
+
+// Si otra fila empieza a usar la que se borra entre el conteo y el borrado,
+// la clave foránea impide borrarla y el error dice qué la usa ahora.
+func TestEliminarConDependenciaCreadaAPosteriori(t *testing.T) {
+	st := tiendaDePrueba(t)
+	ctx := t.Context()
+	sede := nuevaSede(t, st, "Centro")
+	aula := domain.Aula{SedeID: sede.ID, Nombre: "Aula 1"}
+	if err := st.CrearAula(ctx, &aula); err != nil {
+		t.Fatalf("CrearAula() error = %v", err)
+	}
+
+	conteos := 0
+	dependencias := func(ctx context.Context, id string) (map[string]int, error) {
+		conteos++
+		if conteos == 1 {
+			return map[string]int{}, nil // el conteo quedó viejo: aún no había aulas
+		}
+		return st.DependenciasSede(ctx, id)
+	}
+	err := st.eliminarSiLibre(ctx, &domain.Sede{}, sede.ID, "la sede", dependencias)
+	enUso, ok := errors.AsType[*ErrorEnUso](err)
+	if !ok || enUso.Uso["aulas"] != 1 {
+		t.Fatalf("eliminarSiLibre() con una dependencia creada a posteriori error = %v, se esperaba ErrorEnUso con 1 aula", err)
+	}
+	if _, err := st.ObtenerSede(ctx, sede.ID); err != nil {
+		t.Errorf("la sede no debió borrarse: ObtenerSede() error = %v", err)
+	}
 }

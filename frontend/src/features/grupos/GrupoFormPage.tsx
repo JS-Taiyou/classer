@@ -32,7 +32,7 @@ import { formatearHora } from "@/lib/texto"
 import { useCarga } from "@/hooks/useCarga"
 import { AvisoError } from "@/components/AvisoError"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
-import { ProximoHito } from "@/components/ProximoHito"
+import { NoDisponible } from "@/components/NoDisponible"
 import { EditorHorario, claveDeClase } from "@/components/horario/EditorHorario"
 import { sinProblemas, type ProblemasDeClase } from "@/components/horario/MensajesDeClase"
 import { VistaPreviaSemanal } from "@/components/horario/VistaPreviaSemanal"
@@ -597,11 +597,11 @@ export function GrupoFormPage() {
               Ver el calendario de este grupo
             </Button>
           ) : (
-            <ProximoHito etiqueta="Guarda el grupo para verlo en el calendario.">
+            <NoDisponible razon="Guarda el grupo para verlo en el calendario.">
               <Button variant="outline" className="w-full" disabled>
                 Ver el calendario de este grupo
               </Button>
-            </ProximoHito>
+            </NoDisponible>
           )}
         </div>
       </div>

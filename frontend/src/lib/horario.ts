@@ -7,20 +7,20 @@ import { ModalidadBloque, type BloqueEntrada, type BloqueHorario } from "@/lib/a
 import { formatearHora } from "@/lib/texto"
 
 export const DIAS = [1, 2, 3, 4, 5, 6, 7] as const
-export const NOMBRES_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
-export const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+const NOMBRES_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 // Límites de los controles. El backend admite clases de 15 minutos a 12 horas;
 // el editor propone de 30 minutos a 10 horas, que es lo cómodo.
-export const DURACION_MIN = 30
-export const DURACION_MAX = 600
+const DURACION_MIN = 30
+const DURACION_MAX = 600
 export const DURACION_PASO = 15
 export const DESCANSO_MIN = 5
 export const DESCANSO_MAX = 120
 export const DESCANSO_PASO = 5
 export const CLASE_ANTES_DEL_DESCANSO = 15
-export const CLASE_DESPUES_DEL_DESCANSO = 15
-export const MINUTOS_POR_DIA = 1440
+const CLASE_DESPUES_DEL_DESCANSO = 15
+const MINUTOS_POR_DIA = 1440
 
 // PERIODICIDADES son los accesos rápidos de días activos.
 export const PERIODICIDADES: ReadonlyArray<{ etiqueta: string; dias: number[] }> = [
@@ -73,7 +73,7 @@ export const finDeBloque = (bloque: { inicioMin: number; duracionMin: number; de
 export const formatearHorario = (dia: number, inicio: number, fin: number) =>
   `${nombreDia(dia)} ${formatearHora(inicio)} – ${formatearHora(fin)}`
 
-export function tramoInicial(): Tramo {
+function tramoInicial(): Tramo {
   return { inicio: 7 * 60, duracion: 60, descanso: 0, descansoEn: 0, modalidad: ModalidadBloque.ModalidadAula, aulaId: null }
 }
 
@@ -312,7 +312,7 @@ export function descansoEnMaximo(duracion: number, descanso: number): number {
 // descansoEnSugerido propone tomar el descanso a la mitad de la clase, en el
 // paso del editor y dentro de lo permitido. Debe coincidir con
 // scheduling.DescansoEnSugerido en Go.
-export function descansoEnSugerido(duracion: number, descanso: number): number {
+function descansoEnSugerido(duracion: number, descanso: number): number {
   const maximo = descansoEnMaximo(duracion, descanso)
   if (descanso <= 0 || maximo < CLASE_ANTES_DEL_DESCANSO) return 0
   const mitad = Math.floor(duracion / 2 / DESCANSO_PASO) * DESCANSO_PASO

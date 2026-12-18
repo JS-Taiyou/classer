@@ -11,15 +11,15 @@ import (
 // datosDeEjemplo arma un ciclo con dos sedes (una sin grupos), dos grupos que
 // ejercitan todas las variantes de horario y dos profesores (uno sin grupos).
 func datosDeEjemplo() DatosCiclo {
-	centro := domain.Sede{Modelo: domain.Modelo{ID: "centro"}, Nombre: "Centro"}
-	valle := domain.Sede{Modelo: domain.Modelo{ID: "valle"}, Nombre: "Del Valle"}
-	ana := domain.Profesor{Modelo: domain.Modelo{ID: "ana"}, Nombres: "Ana Elena", Apellidos: "Torres Rangel",
+	centro := domain.Sede{ID: "centro", Nombre: "Centro"}
+	valle := domain.Sede{ID: "valle", Nombre: "Del Valle"}
+	ana := domain.Profesor{ID: "ana", Nombres: "Ana Elena", Apellidos: "Torres Rangel",
 		Email: "ana@example.com", Telefonos: []string{"55 0000 0001", "55 0000 0002"}}
-	felipe := domain.Profesor{Modelo: domain.Modelo{ID: "felipe"}, Nombres: "Felipe", Apellidos: "Ríos Duarte",
+	felipe := domain.Profesor{ID: "felipe", Nombres: "Felipe", Apellidos: "Ríos Duarte",
 		Email: "felipe@example.com"}
 
-	aula1 := domain.Aula{Modelo: domain.Modelo{ID: "aula1"}, SedeID: "centro", Nombre: "Aula 1"}
-	laboratorio := domain.Aula{Modelo: domain.Modelo{ID: "lab"}, SedeID: "centro", Nombre: "Laboratorio"}
+	aula1 := domain.Aula{ID: "aula1", SedeID: "centro", Nombre: "Aula 1"}
+	laboratorio := domain.Aula{ID: "lab", SedeID: "centro", Nombre: "Laboratorio"}
 	idAula1, idLab := aula1.ID, laboratorio.ID
 	bloque := func(dia, inicio, duracion int, alterar func(*domain.BloqueHorario)) domain.BloqueHorario {
 		b := domain.BloqueHorario{DiaSemana: dia, InicioMin: inicio, DuracionMin: duracion, Modalidad: domain.ModalidadAula}
@@ -192,7 +192,7 @@ func TestCicloExcelReparteUnProfesorEntreSedes(t *testing.T) {
 	otro := datos.Grupos[1]
 	otro.Grupo.SedeID = "valle"
 	otro.Sede = datos.Sedes[0]
-	otro.Profesor = &domain.Profesor{Modelo: domain.Modelo{ID: "ana"}, Nombres: "Ana Elena", Apellidos: "Torres Rangel"}
+	otro.Profesor = &domain.Profesor{ID: "ana", Nombres: "Ana Elena", Apellidos: "Torres Rangel"}
 	datos.Grupos = append(datos.Grupos, otro)
 
 	_, hojas := leer(t, datos)

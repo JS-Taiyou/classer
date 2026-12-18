@@ -1,6 +1,6 @@
 // La búsqueda avanzada (§10 del spec): qué filtros aplican según lo que se
 // busca y cómo se arma el criterio que viaja al backend.
-import { type CriteriosDeBusqueda, ModalidadBloque, TipoDeResultado } from "@/lib/api"
+import { type CriteriosDeBusqueda, ModalidadBloque, TODOS_LOS_CICLOS, TipoDeResultado, VIGENTES } from "@/lib/api"
 import { minutosDeHora } from "@/lib/texto"
 
 // QueSeBusca es lo que se puede buscar: cada valor es el nombre de su lista de
@@ -52,18 +52,13 @@ export const CAMPO_DE_FILTRO: Record<FiltroDeBusqueda, ReadonlyArray<keyof Filtr
   horas: ["horasDesde", "horasHasta"],
 }
 
-// Los dos valores especiales del filtro de ciclo: VIGENTES deja solo los ciclos
-// que no han terminado (lo habitual) y TODOS no filtra por ciclo.
-export const VIGENTES = "__vigentes__"
-export const TODOS = "__todos__"
-
 // FiltrosDeBusqueda es lo que hay escrito en el formulario. Va todo como texto,
 // tal como lo dejan los controles.
 export interface FiltrosDeBusqueda {
   sedeId: string
   materiaId: string
   profesorId: string
-  // ciclo es VIGENTES, TODOS o el identificador de un ciclo.
+  // ciclo es VIGENTES, TODOS_LOS_CICLOS o el identificador de un ciclo.
   ciclo: string
   // dia es el número del día (1 = lunes); vacío, cualquiera.
   dia: string
@@ -94,7 +89,7 @@ export const filtrosIniciales = (): FiltrosDeBusqueda => ({
 
 // minutosDeHoras interpreta horas escritas como "20" o "7.5". Devuelve null si
 // está vacío o no es un número.
-export function minutosDeHoras(horas: string): number | null {
+function minutosDeHoras(horas: string): number | null {
   if (horas.trim() === "") return null
   const n = Number(horas)
   return Number.isNaN(n) ? null : Math.round(n * 60)
@@ -104,7 +99,7 @@ export function minutosDeHoras(horas: string): number | null {
 // los filtros que aplican al tipo de resultado.
 export function aCriterios(que: QueSeBusca, filtros: FiltrosDeBusqueda): CriteriosDeBusqueda {
   const aplica = (filtro: FiltroDeBusqueda) => FILTROS_POR_TIPO[que].includes(filtro)
-  const cicloConcreto = filtros.ciclo !== VIGENTES && filtros.ciclo !== TODOS
+  const cicloConcreto = filtros.ciclo !== VIGENTES && filtros.ciclo !== TODOS_LOS_CICLOS
   return {
     cicloId: aplica("ciclo") && cicloConcreto ? filtros.ciclo : "",
     vigentes: aplica("ciclo") && filtros.ciclo === VIGENTES,

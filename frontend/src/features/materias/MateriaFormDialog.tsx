@@ -22,7 +22,7 @@ const COLOR_VACIO = "#9ca3af"
 
 // colorValido acepta un color hexadecimal de seis dígitos, o ninguno.
 // Debe coincidir con domain.patronColor en Go.
-export function colorValido(color: string): boolean {
+function colorValido(color: string): boolean {
   return color === "" || /^#[0-9a-fA-F]{6}$/.test(color)
 }
 

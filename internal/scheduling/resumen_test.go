@@ -77,7 +77,7 @@ func grupoDe(materia, sede string, ciclo domain.Ciclo, profesor *domain.Profesor
 
 func TestResumirGrupo(t *testing.T) {
 	hoy := domain.Date("2027-01-15")
-	ciclo := domain.Ciclo{Modelo: domain.Modelo{ID: "c1"}, Nombre: "Enero", FechaInicio: "2027-01-04", FechaFin: "2027-01-29"}
+	ciclo := domain.Ciclo{ID: "c1", Nombre: "Enero", FechaInicio: "2027-01-04", FechaFin: "2027-01-29"}
 	ana := &domain.Profesor{Nombres: "Ana", Apellidos: "Torres"}
 
 	got := ResumirGrupo(grupoDe("Inglés", "Centro", ciclo, ana, reunionDe(1, 600, 120), reunionDe(3, 600, 120)), hoy)
@@ -91,7 +91,7 @@ func TestResumirGrupo(t *testing.T) {
 	}
 
 	// Sin profesor queda vacío, y un ciclo pasado se marca como finalizado.
-	pasado := domain.Ciclo{Modelo: domain.Modelo{ID: "c0"}, Nombre: "Anterior", FechaInicio: "2026-11-02", FechaFin: "2026-11-27"}
+	pasado := domain.Ciclo{ID: "c0", Nombre: "Anterior", FechaInicio: "2026-11-02", FechaFin: "2026-11-27"}
 	got = ResumirGrupo(grupoDe("Inglés", "Centro", pasado, nil, reunionDe(2, 480, 60)), hoy)
 	if got.Profesor != "" || got.Estado != domain.CicloFinalizado || !strings.HasPrefix(got.Horario, "Mar ") {
 		t.Errorf("ResumirGrupo(sin profesor, ciclo pasado) = %+v", got)
@@ -100,11 +100,11 @@ func TestResumirGrupo(t *testing.T) {
 
 func TestCargaDelProfesor(t *testing.T) {
 	hoy := domain.Date("2027-01-15")
-	enero := domain.Ciclo{Modelo: domain.Modelo{ID: "enero"}, Nombre: "Enero", FechaInicio: "2027-01-04", FechaFin: "2027-01-29"}
-	semestre := domain.Ciclo{Modelo: domain.Modelo{ID: "sem"}, Nombre: "Semestre", FechaInicio: "2026-10-01", FechaFin: "2027-03-31"}
-	noviembre := domain.Ciclo{Modelo: domain.Modelo{ID: "nov"}, Nombre: "Noviembre", FechaInicio: "2026-11-02", FechaFin: "2026-11-27"}
-	diciembre := domain.Ciclo{Modelo: domain.Modelo{ID: "dic"}, Nombre: "Diciembre", FechaInicio: "2026-11-30", FechaFin: "2026-12-19"}
-	febrero := domain.Ciclo{Modelo: domain.Modelo{ID: "feb"}, Nombre: "Febrero", FechaInicio: "2027-02-01", FechaFin: "2027-02-26"}
+	enero := domain.Ciclo{ID: "enero", Nombre: "Enero", FechaInicio: "2027-01-04", FechaFin: "2027-01-29"}
+	semestre := domain.Ciclo{ID: "sem", Nombre: "Semestre", FechaInicio: "2026-10-01", FechaFin: "2027-03-31"}
+	noviembre := domain.Ciclo{ID: "nov", Nombre: "Noviembre", FechaInicio: "2026-11-02", FechaFin: "2026-11-27"}
+	diciembre := domain.Ciclo{ID: "dic", Nombre: "Diciembre", FechaInicio: "2026-11-30", FechaFin: "2026-12-19"}
+	febrero := domain.Ciclo{ID: "feb", Nombre: "Febrero", FechaInicio: "2027-02-01", FechaFin: "2027-02-26"}
 	ana := &domain.Profesor{Nombres: "Ana", Apellidos: "Torres"}
 
 	t.Run("suma los grupos de los ciclos activos hoy, por materia y por sede", func(t *testing.T) {

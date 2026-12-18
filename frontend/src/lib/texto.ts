@@ -2,7 +2,7 @@
 
 // normalizar quita acentos y pasa a minúsculas, para comparar sin fijarse en
 // ellos: "José" y "jose" coinciden.
-export function normalizar(texto: string): string {
+function normalizar(texto: string): string {
   return texto
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

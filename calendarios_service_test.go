@@ -70,7 +70,7 @@ func TestCalendarioSemanal(t *testing.T) {
 	}
 
 	t.Run("sin filtro muestra el ciclo activo", func(t *testing.T) {
-		calendario, err := servicio.Ver(FiltroCalendario{})
+		calendario, err := servicio.Ver(t.Context(), FiltroCalendario{})
 		if err != nil {
 			t.Fatalf("Ver() error = %v", err)
 		}
@@ -120,7 +120,7 @@ func TestCalendarioSemanal(t *testing.T) {
 	})
 
 	t.Run("por sede y por profesor", func(t *testing.T) {
-		deCentro, err := servicio.Ver(FiltroCalendario{SedeID: centro.ID})
+		deCentro, err := servicio.Ver(t.Context(), FiltroCalendario{SedeID: centro.ID})
 		if err != nil {
 			t.Fatalf("Ver(centro) error = %v", err)
 		}
@@ -136,7 +136,7 @@ func TestCalendarioSemanal(t *testing.T) {
 			}
 		}
 
-		deAna, err := servicio.Ver(FiltroCalendario{ProfesorID: ana.ID, CicloID: proximo.ID})
+		deAna, err := servicio.Ver(t.Context(), FiltroCalendario{ProfesorID: ana.ID, CicloID: proximo.ID})
 		if err != nil {
 			t.Fatalf("Ver(Ana, próximo) error = %v", err)
 		}
@@ -149,7 +149,7 @@ func TestCalendarioSemanal(t *testing.T) {
 	})
 
 	t.Run("unos grupos dados se muestran en su ciclo", func(t *testing.T) {
-		calendario, err := servicio.Ver(FiltroCalendario{GruposIDs: gruposDeProximo})
+		calendario, err := servicio.Ver(t.Context(), FiltroCalendario{GruposIDs: gruposDeProximo})
 		if err != nil {
 			t.Fatalf("Ver(grupos) error = %v", err)
 		}
@@ -159,14 +159,14 @@ func TestCalendarioSemanal(t *testing.T) {
 				calendario.Ciclo.Nombre, len(calendario.Semana.Clases), proximo.Nombre, bloquesDeProximo)
 		}
 		// Los mismos grupos, pidiendo un ciclo donde no hay ninguno: no hay clases, y la leyenda vacía no es nula.
-		enActual, err := servicio.Ver(FiltroCalendario{GruposIDs: gruposDeProximo, CicloID: actual.ID})
+		enActual, err := servicio.Ver(t.Context(), FiltroCalendario{GruposIDs: gruposDeProximo, CicloID: actual.ID})
 		if err != nil || len(enActual.Semana.Clases) != 0 || enActual.Semana.PorMateria == nil {
 			t.Errorf("Ver(grupos de otro ciclo, ciclo actual) = %+v (err %v), se esperaba sin clases", enActual.Semana, err)
 		}
 	})
 
 	t.Run("un ciclo que no existe", func(t *testing.T) {
-		_, err := servicio.Ver(FiltroCalendario{CicloID: "no-existe"})
+		_, err := servicio.Ver(t.Context(), FiltroCalendario{CicloID: "no-existe"})
 		var api *ErrorAPI
 		if !errors.As(err, &api) || api.Tipo != tipoNoEncontrado {
 			t.Errorf("Ver(ciclo borrado) error = %v, se esperaba noEncontrado", err)
@@ -183,23 +183,23 @@ func TestCalendarioSemanal(t *testing.T) {
 			FechaFin:          hoy.AgregarDias(30).String(),
 			AceptarColisiones: true,
 		}
-		if _, err := ciclos.Actualizar(proximo.ID, entradas); err != nil {
+		if _, err := ciclos.Actualizar(t.Context(), proximo.ID, entradas); err != nil {
 			t.Fatalf("Actualizar() del ciclo error = %v", err)
 		}
 		defer func() {
 			// Al corregir las fechas, las marcas desaparecen.
 			restaurar := CicloEntrada{Nombre: proximo.Nombre, Duracion: string(proximo.Duracion),
 				FechaInicio: proximo.FechaInicio.String(), FechaFin: proximo.FechaFin.String()}
-			if _, err := ciclos.Actualizar(proximo.ID, restaurar); err != nil {
+			if _, err := ciclos.Actualizar(t.Context(), proximo.ID, restaurar); err != nil {
 				t.Errorf("Actualizar() al restaurar el ciclo error = %v", err)
 			}
-			calendario, err := servicio.Ver(FiltroCalendario{})
+			calendario, err := servicio.Ver(t.Context(), FiltroCalendario{})
 			if err != nil || hayMarcadas(calendario.Semana.Clases) {
 				t.Errorf("al restaurar el ciclo siguen las marcas: %+v (err %v)", calendario.Semana.Clases, err)
 			}
 		}()
 
-		calendario, err := servicio.Ver(FiltroCalendario{CicloID: actual.ID, ProfesorID: ana.ID})
+		calendario, err := servicio.Ver(t.Context(), FiltroCalendario{CicloID: actual.ID, ProfesorID: ana.ID})
 		if err != nil {
 			t.Fatalf("Ver(Ana) error = %v", err)
 		}
@@ -235,7 +235,7 @@ func TestCalendarioSemanal(t *testing.T) {
 
 		// Sin acotar por profesor, el ciclo actual también muestra las clases de
 		// enero con que se pisan las suyas, y ninguna más.
-		todo, err := servicio.Ver(FiltroCalendario{CicloID: actual.ID})
+		todo, err := servicio.Ver(t.Context(), FiltroCalendario{CicloID: actual.ID})
 		if err != nil {
 			t.Fatalf("Ver(actual) error = %v", err)
 		}

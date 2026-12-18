@@ -122,19 +122,37 @@ func GruposQueCumplen(grupos []domain.GrupoDetalle, criterios CriteriosDeBusqued
 		}
 		return !slices.ContainsFunc(grupo.Bloques, criterios.admiteClase)
 	})
-	if len(cumplen) == 0 {
-		return cumplen
-	}
-	// Se ordena por varias claves aplicando ordenaciones estables de la más
-	// fina a la más gruesa.
-	cumplen = domain.Ordenar(cumplen, func(g domain.GrupoDetalle) string { return g.Grupo.Nombre })
-	cumplen = domain.Ordenar(cumplen, func(g domain.GrupoDetalle) string { return g.Materia.Nombre })
-	cumplen = domain.Ordenar(cumplen, func(g domain.GrupoDetalle) string { return g.Sede.Nombre })
-	// Las fechas son texto ISO: del ciclo que empieza más reciente al más antiguo.
+	// Del ciclo que empieza más recientemente al más antiguo (las fechas son
+	// texto ISO, así que su orden es el cronológico) y, dentro de cada ciclo,
+	// por sede, materia y nombre.
+	comparar := domain.ComparadorDeTexto()
 	slices.SortStableFunc(cumplen, func(a, b domain.GrupoDetalle) int {
-		return cmp.Compare(string(b.Ciclo.FechaInicio), string(a.Ciclo.FechaInicio))
+		return cmp.Or(
+			cmp.Compare(b.Ciclo.FechaInicio, a.Ciclo.FechaInicio),
+			comparar(a.Sede.Nombre, b.Sede.Nombre),
+			comparar(a.Materia.Nombre, b.Materia.Nombre),
+			comparar(a.Grupo.Nombre, b.Grupo.Nombre),
+		)
 	})
 	return cumplen
+}
+
+// agrupar reúne los grupos por la clave que les da claveDe, en el orden en que
+// aparece cada clave por primera vez.
+func agrupar(grupos []domain.GrupoDetalle, claveDe func(domain.GrupoDetalle) string) [][]domain.GrupoDetalle {
+	var gruposPorClave [][]domain.GrupoDetalle
+	indiceDe := map[string]int{}
+	for _, grupo := range grupos {
+		clave := claveDe(grupo)
+		i, vista := indiceDe[clave]
+		if !vista {
+			i = len(gruposPorClave)
+			indiceDe[clave] = i
+			gruposPorClave = append(gruposPorClave, nil)
+		}
+		gruposPorClave[i] = append(gruposPorClave[i], grupo)
+	}
+	return gruposPorClave
 }
 
 // idDeProfesor da el identificador del profesor del grupo, o vacío si no tiene.
@@ -261,14 +279,9 @@ func ResultadosDe(tipo TipoDeResultado, grupos []domain.GrupoDetalle, criterios 
 // profesoresDe resume los grupos por profesor, en el orden en que se listan
 // los profesores. Un grupo sin profesor no dice nada de ninguno.
 func profesoresDe(grupos []domain.GrupoDetalle, criterios CriteriosDeBusqueda) []ProfesorEncontrado {
-	porProfesor := map[string][]domain.GrupoDetalle{}
-	for _, grupo := range grupos {
-		if id := idDeProfesor(grupo); id != "" {
-			porProfesor[id] = append(porProfesor[id], grupo)
-		}
-	}
+	conProfesor := slices.DeleteFunc(slices.Clone(grupos), func(g domain.GrupoDetalle) bool { return idDeProfesor(g) == "" })
 	var encontrados []ProfesorEncontrado
-	for _, suyos := range porProfesor {
+	for _, suyos := range agrupar(conProfesor, idDeProfesor) {
 		minutos := semanaMasCargada(cargasDe(suyos))
 		if !criterios.admiteHoras(minutos) {
 			continue
@@ -286,19 +299,14 @@ func profesoresDe(grupos []domain.GrupoDetalle, criterios CriteriosDeBusqueda) [
 			Sedes:    domain.Ordenar(sedes, func(s string) string { return s }),
 		})
 	}
-	// Por apellidos y, si coinciden, por nombres.
-	encontrados = domain.Ordenar(encontrados, func(p ProfesorEncontrado) string { return p.Profesor.Nombres })
-	return domain.Ordenar(encontrados, func(p ProfesorEncontrado) string { return p.Profesor.Apellidos })
+	// Como en un padrón: por apellidos y, si coinciden, por nombres.
+	return domain.Ordenar(encontrados, func(p ProfesorEncontrado) string { return p.Profesor.ClaveDeOrden() })
 }
 
 // sedesDe resume los grupos por sede, por nombre.
 func sedesDe(grupos []domain.GrupoDetalle) []SedeEncontrada {
-	porSede := map[string][]domain.GrupoDetalle{}
-	for _, grupo := range grupos {
-		porSede[grupo.Sede.ID] = append(porSede[grupo.Sede.ID], grupo)
-	}
 	var encontradas []SedeEncontrada
-	for _, suyos := range porSede {
+	for _, suyos := range agrupar(grupos, func(g domain.GrupoDetalle) string { return g.Sede.ID }) {
 		encontradas = append(encontradas, SedeEncontrada{
 			Sede:    suyos[0].Sede,
 			Grupos:  len(suyos),
@@ -310,12 +318,8 @@ func sedesDe(grupos []domain.GrupoDetalle) []SedeEncontrada {
 
 // materiasDe resume los grupos por materia, por nombre.
 func materiasDe(grupos []domain.GrupoDetalle) []MateriaEncontrada {
-	porMateria := map[string][]domain.GrupoDetalle{}
-	for _, grupo := range grupos {
-		porMateria[grupo.Materia.ID] = append(porMateria[grupo.Materia.ID], grupo)
-	}
 	var encontradas []MateriaEncontrada
-	for _, suyos := range porMateria {
+	for _, suyos := range agrupar(grupos, func(g domain.GrupoDetalle) string { return g.Materia.ID }) {
 		encontradas = append(encontradas, MateriaEncontrada{
 			Materia: suyos[0].Materia,
 			Grupos:  len(suyos),
@@ -372,7 +376,7 @@ func aulasDe(grupos []domain.GrupoDetalle, criterios CriteriosDeBusqueda) []Aula
 			uso[id] = append(uso[id], CargaAsignada{Ciclo: grupo.Ciclo, Minutos: minutos})
 		}
 	}
-	var encontradas []AulaEncontrada
+	encontradas := []AulaEncontrada{}
 	for id, cargas := range uso {
 		encontradas = append(encontradas, AulaEncontrada{
 			Aula:       aulas[id],
@@ -381,6 +385,9 @@ func aulasDe(grupos []domain.GrupoDetalle, criterios CriteriosDeBusqueda) []Aula
 			Minutos:    semanaMasCargada(cargas),
 		})
 	}
-	encontradas = domain.Ordenar(encontradas, func(a AulaEncontrada) string { return a.Aula.Nombre })
-	return domain.Ordenar(encontradas, func(a AulaEncontrada) string { return a.SedeNombre })
+	comparar := domain.ComparadorDeTexto()
+	slices.SortStableFunc(encontradas, func(a, b AulaEncontrada) int {
+		return cmp.Or(comparar(a.SedeNombre, b.SedeNombre), comparar(a.Aula.Nombre, b.Aula.Nombre))
+	})
+	return encontradas
 }

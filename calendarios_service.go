@@ -39,12 +39,12 @@ type CalendarioSemanal struct {
 // Ver devuelve el calendario de un ciclo. Las clases que están en una
 // colisión sin resolver del profesor vienen marcadas, y con ellas la clase
 // con que se pisan aunque sea de otro ciclo (ver scheduling.SemanaDe).
-func (s *CalendariosService) Ver(filtro FiltroCalendario) (CalendarioSemanal, error) {
+func (s *CalendariosService) Ver(ctx context.Context, filtro FiltroCalendario) (CalendarioSemanal, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
 		return CalendarioSemanal{}, err
 	}
-	ctx, cancel := contextoDeLlamada()
+	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
 
 	ciclos, err := st.ListarCiclos(ctx)

@@ -10,6 +10,8 @@ import {
   ModalidadBloque,
   ProfesoresService,
   SedesService,
+  TODOS_LOS_CICLOS,
+  VIGENTES,
   type CicloConEstado,
   type MateriaEnLista,
   type ProfesorEnLista,
@@ -28,8 +30,6 @@ import {
   type QueSeBusca,
   TIPO_DE_RESULTADO,
   TIPOS_DE_RESULTADO,
-  TODOS,
-  VIGENTES,
 } from "@/lib/busqueda"
 import { DIAS, nombreDia } from "@/lib/horario"
 import { enPlural } from "@/lib/listas"
@@ -94,7 +94,7 @@ export function BusquedaPage() {
         return filtros.profesorId ? `Profesor: ${nombreDeProfesor(filtros.profesorId)}` : ""
       case "ciclo":
         if (filtros.ciclo === VIGENTES) return ""
-        if (filtros.ciclo === TODOS) return "Ciclo: Todos los ciclos"
+        if (filtros.ciclo === TODOS_LOS_CICLOS) return "Ciclo: Todos los ciclos"
         return `Ciclo: ${ciclos.find((c) => c.ciclo.id === filtros.ciclo)?.ciclo.nombre ?? filtros.ciclo}`
       case "dia":
         return filtros.dia ? `Día: ${nombreDia(Number(filtros.dia))}` : ""
@@ -202,7 +202,7 @@ export function BusquedaPage() {
             alCambiar={(v) => aplicar({ ciclo: v })}
             opciones={[
               { value: VIGENTES, label: "En curso y próximos" },
-              { value: TODOS, label: "Todos los ciclos" },
+              { value: TODOS_LOS_CICLOS, label: "Todos los ciclos" },
               ...ciclos.map((c) => ({ value: c.ciclo.id, label: `${c.ciclo.nombre} · ${etiquetaEstado(c.estado)}` })),
             ]}
           />

@@ -45,7 +45,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 
 	todas := func() []scheduling.Colision {
 		t.Helper()
-		colisiones, err := grupos.ColisionesSinResolver()
+		colisiones, err := grupos.ColisionesSinResolver(t.Context())
 		if err != nil {
 			t.Fatalf("ColisionesSinResolver() error = %v", err)
 		}
@@ -61,7 +61,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 	}
 	deAnaEnLaFicha := func() []scheduling.Colision {
 		t.Helper()
-		ficha, err := profesores.Ficha(ana.ID)
+		ficha, err := profesores.Ficha(t.Context(), ana.ID)
 		if err != nil {
 			t.Fatalf("Ficha() error = %v", err)
 		}
@@ -73,7 +73,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 	}
 
 	t.Run("sin aceptar, no se guarda", func(t *testing.T) {
-		_, err := ciclos.Actualizar(proximo.ID, entrada)
+		_, err := ciclos.Actualizar(t.Context(), proximo.ID, entrada)
 		tipo, api := tipoDeError(err)
 		if tipo != tipoColisiones {
 			t.Fatalf("Actualizar() error = %s (%v), se esperaba un bloqueo por colisiones", tipo, err)
@@ -91,7 +91,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 				t.Errorf("hay una colisión que no viene del ciclo que se movió: %+v", colision)
 			}
 		}
-		guardado, err := ciclos.Listar()
+		guardado, err := ciclos.Listar(t.Context())
 		if err != nil {
 			t.Fatalf("Listar() error = %v", err)
 		}
@@ -108,7 +108,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 	t.Run("al aceptar se guarda y queda el aviso", func(t *testing.T) {
 		aceptada := entrada
 		aceptada.AceptarColisiones = true
-		if _, err := ciclos.Actualizar(proximo.ID, aceptada); err != nil {
+		if _, err := ciclos.Actualizar(t.Context(), proximo.ID, aceptada); err != nil {
 			t.Fatalf("Actualizar() aceptando las colisiones error = %v", err)
 		}
 		colisiones := todas()
@@ -145,14 +145,14 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 	t.Run("cambiar solo el nombre no vuelve a pedir aceptación", func(t *testing.T) {
 		soloNombre := entrada
 		soloNombre.Nombre = proximo.Nombre + " revisado"
-		if _, err := ciclos.Actualizar(proximo.ID, soloNombre); err != nil {
+		if _, err := ciclos.Actualizar(t.Context(), proximo.ID, soloNombre); err != nil {
 			t.Fatalf("Actualizar() sin tocar las fechas error = %v", err)
 		}
 	})
 
 	t.Run("al corregir las fechas el aviso desaparece", func(t *testing.T) {
 		// Las fechas de antes no pisaban nada: se guarda sin pedir aceptación.
-		if _, err := ciclos.Actualizar(proximo.ID, entradaDe(proximo)); err != nil {
+		if _, err := ciclos.Actualizar(t.Context(), proximo.ID, entradaDe(proximo)); err != nil {
 			t.Fatalf("Actualizar() con las fechas originales error = %v", err)
 		}
 		if colisiones := todas(); len(colisiones) != 0 {
@@ -164,7 +164,7 @@ func TestCicloConFechasQuePisanClases(t *testing.T) {
 	})
 
 	t.Run("un ciclo que ya no existe", func(t *testing.T) {
-		_, err := ciclos.Actualizar("no-existe", entrada)
+		_, err := ciclos.Actualizar(t.Context(), "no-existe", entrada)
 		tipo, _ := tipoDeError(err)
 		if tipo != tipoNoEncontrado {
 			t.Errorf("Actualizar() de un ciclo inexistente error = %s (%v), se esperaba noEncontrado", tipo, err)
@@ -187,7 +187,7 @@ func TestCambiarFechasSinChoques(t *testing.T) {
 	// Un día más de duración, sin tocar ningún otro ciclo.
 	entrada := CicloEntrada{Nombre: anterior.Nombre, Duracion: string(anterior.Duracion),
 		FechaInicio: anterior.FechaInicio.String(), FechaFin: anterior.FechaFin.AgregarDias(1).String()}
-	guardado, err := ciclos.Actualizar(anterior.ID, entrada)
+	guardado, err := ciclos.Actualizar(t.Context(), anterior.ID, entrada)
 	if err != nil {
 		t.Fatalf("Actualizar() error = %v", err)
 	}

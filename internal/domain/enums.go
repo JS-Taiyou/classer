@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // DuracionCiclo es la duración nominal de un ciclo académico.
 type DuracionCiclo string
 
@@ -12,26 +14,24 @@ const (
 	CicloAnual         DuracionCiclo = "anual"
 )
 
+// duracionesCiclo lista las duraciones en orden creciente.
+var duracionesCiclo = [...]DuracionCiclo{
+	CicloMensual,
+	CicloBimestral,
+	CicloTrimestral,
+	CicloCuatrimestral,
+	CicloSemestral,
+	CicloAnual,
+}
+
 // DuracionesCiclo lista las duraciones en orden creciente.
 func DuracionesCiclo() []DuracionCiclo {
-	return []DuracionCiclo{
-		CicloMensual,
-		CicloBimestral,
-		CicloTrimestral,
-		CicloCuatrimestral,
-		CicloSemestral,
-		CicloAnual,
-	}
+	return duracionesCiclo[:]
 }
 
 // Valida indica si la duración es una de las admitidas.
 func (d DuracionCiclo) Valida() bool {
-	for _, conocida := range DuracionesCiclo() {
-		if d == conocida {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(duracionesCiclo[:], d)
 }
 
 // Meses devuelve cuántos meses abarca la duración.

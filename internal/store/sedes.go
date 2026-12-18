@@ -88,7 +88,7 @@ func (s *Store) ObtenerSede(ctx context.Context, id string) (domain.Sede, error)
 
 // CrearSede guarda una sede nueva.
 func (s *Store) CrearSede(ctx context.Context, sede *domain.Sede) error {
-	ocupado, err := s.nombreSedeOcupado(ctx, sede.Nombre, "")
+	ocupado, err := s.valorOcupado(ctx, &domain.Sede{}, "nombre", sede.Nombre, "")
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (s *Store) CrearSede(ctx context.Context, sede *domain.Sede) error {
 
 // ActualizarSede guarda los campos editables de una sede existente.
 func (s *Store) ActualizarSede(ctx context.Context, sede *domain.Sede) error {
-	ocupado, err := s.nombreSedeOcupado(ctx, sede.Nombre, sede.ID)
+	ocupado, err := s.valorOcupado(ctx, &domain.Sede{}, "nombre", sede.Nombre, sede.ID)
 	if err != nil {
 		return err
 	}
@@ -121,26 +121,7 @@ func (s *Store) ActualizarSede(ctx context.Context, sede *domain.Sede) error {
 
 // EliminarSede borra una sede que ya no se usa.
 func (s *Store) EliminarSede(ctx context.Context, id string) error {
-	uso, err := s.DependenciasSede(ctx, id)
-	if err != nil {
-		return err
-	}
-	if len(uso) > 0 {
-		return &ErrorEnUso{Entidad: "la sede", Uso: uso}
-	}
-	result := s.db.WithContext(ctx).Delete(&domain.Sede{}, "id = ?", id)
-	return errSegunFilas(result)
-}
-
-// nombreSedeOcupado indica si ya hay una sede con ese nombre sin distinguir
-// mayúsculas. El índice único de la base sí las distingue; esta revisión evita
-// que queden "Sede Sur" y "sede sur" como si fueran sedes distintas.
-func (s *Store) nombreSedeOcupado(ctx context.Context, nombre, exceptoID string) (bool, error) {
-	consulta := s.db.WithContext(ctx).Model(&domain.Sede{}).Where("LOWER(nombre) = LOWER(?)", nombre)
-	if exceptoID != "" {
-		consulta = consulta.Where("id <> ?", exceptoID)
-	}
-	return hayFilas(consulta)
+	return s.eliminarSiLibre(ctx, &domain.Sede{}, id, "la sede", s.DependenciasSede)
 }
 
 // DependenciasSede cuenta cuántas filas de otras tablas dependen de la sede.
