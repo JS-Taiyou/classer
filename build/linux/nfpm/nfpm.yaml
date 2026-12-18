@@ -12,7 +12,7 @@ priority: "extra"
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
 description: "Asistencia en la asignación de horarios de profesores"
 vendor: "Jorge Pablo Solis Balderas"
-homepage: "https://wails.io"
+homepage: "https://github.com/JS-Taiyou/classer"
 license: "MIT"
 release: "1"
 

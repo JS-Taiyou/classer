@@ -108,12 +108,23 @@ Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap d
    wails3 task build
    ```
 
+5. Para generar el instalador de Windows (necesita [NSIS](https://nsis.sourceforge.io) en el PATH):
+
+   ```sh
+   wails3 task package
+   ```
+
+   Queda en `bin/classer-amd64-installer.exe`; instala Classer entre los
+   programas, con atajos y desinstalador. En macOS y en Linux se compila en
+   cada sistema; los comandos están en «Despliegue» de `docs/SPEC.md`.
+
 ## Comandos habituales
 
 | Qué | Comando |
 |---|---|
 | Desarrollo con recarga | `wails3 task dev` |
 | Compilar | `wails3 task build` |
+| Instalador de Windows | `wails3 task package` → `bin/classer-amd64-installer.exe` |
 | Datos de demostración | `go run ./cmd/seed` |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
 | Revisión estática de Go | `go vet . ./cmd/... ./internal/...` |

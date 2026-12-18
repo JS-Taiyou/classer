@@ -70,8 +70,12 @@ frontend/
   src/lib/archivos.ts    Descarga de archivos cuando no hay ventana nativa.
   src/hooks/             Hooks compartidos.
 docs/SPEC.md             Especificación funcional y plan por hitos.
-build/                   Assets de compilación de Wails. Generados: no editar a mano;
-                         cambiar build/config.yml y correr `wails3 task common:update:build-assets`.
+build/                   Empaquetado de Wails. Los assets (iconos, Info.plist,
+                         wails_tools.nsh, info.json, manifiesto) son generados: no
+                         editar a mano; cambiar build/config.yml y correr
+                         `wails3 task common:update:build-assets`. Sí se editan el
+                         script del instalador (`windows/nsis/project.nsi`), los
+                         Taskfile y `linux/nfpm/nfpm.yaml`. Ver «Instaladores».
 .agents/skills/          Skills para agentes: `shadcn` y `ui-sdk`.
 ```
 
@@ -81,6 +85,7 @@ build/                   Assets de compilación de Wails. Generados: no editar a
 |---|---|
 | Desarrollo con recarga | `wails3 task dev` |
 | Compilar el ejecutable | `wails3 task build` → `bin/classer.exe` |
+| Instalador de Windows | `wails3 task package` → `bin/classer-amd64-installer.exe` |
 | Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080> |
 | Cargar datos de demostración | `go run ./cmd/seed` (con `-reemplazar` si la base ya tiene datos) |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
@@ -477,6 +482,45 @@ En producción la base está en Neon, en la nube.
 - Un `Uint8Array` para `new Blob` debe ser `Uint8Array<ArrayBuffer>` o TypeScript
   lo rechaza: crea el búfer con `new ArrayBuffer(n)`.
 
+### Instaladores
+
+`bin/classer.exe` es un ejecutable suelto: no se registra en el sistema. Para
+que Classer aparezca entre los programas instalados, con atajos y
+desinstalador, se genera un instalador por sistema. Cada uno se compila en su
+propio sistema (o en CI), una sola vez; el resultado sirve para cualquier
+equipo de ese sistema y arquitectura.
+
+- **Windows** (`wails3 task package`, probado): NSIS arma el instalador con
+  `build/windows/nsis/project.nsi`. Necesita `makensis` en el PATH.
+  - `bin/classer-amd64-installer.exe` es la instalación por equipo: pide
+    permiso de administrador y, según el script, va a
+    `Program Files\Jorge Pablo Solis Balderas\Classer`.
+  - `wails3 task package INSTALL_SCOPE=user` da
+    `bin/classer-amd64-installer-usuario.exe`: no pide permiso y va a
+    `%LOCALAPPDATA%\Programs\Classer`.
+  - Los dos crean los atajos del escritorio y del menú Inicio y la entrada de
+    desinstalación (`…\Uninstall\Jorge Pablo Solis BalderasClasser`, en HKLM o
+    en HKCU según el alcance). El asistente va en español neutro
+    (`SpanishInternational`).
+  - `project.nsi` debe guardarse como UTF-8 **con marca**: sin ella makensis
+    aborta con «Bad text encoding» en cuanto hay acentos.
+  - Al compilar se descarga `MicrosoftEdgeWebview2Setup.exe` en esa carpeta
+    (está en `.gitignore`): es el instalador del runtime de WebView2, que
+    corre en los equipos que no lo tienen.
+  - Desinstalar borra `%APPDATA%\classer.exe` (la caché de WebView2) y
+    conserva `%APPDATA%\classer\config.json`.
+  - Para mirar el registro, usa PowerShell (`Test-Path`): `reg query` desde
+    Git Bash respondió «no encontrado» para claves que sí existen.
+- **macOS** (sin verificar desde aquí): en una Mac, `wails3 task
+  darwin:package:universal` da `bin/classer.app` para Apple Silicon e Intel, y
+  `wails3 task darwin:package:dmg` da `bin/classer.dmg`. Sin cuenta de Apple
+  Developer la app va sin firmar y Gatekeeper pide aprobarla.
+- **Linux** (sin verificar desde aquí): `wails3 task linux:package` crea un
+  AppImage y paquetes deb, rpm y de Arch con `build/linux/nfpm/nfpm.yaml`.
+
+Sin certificado de firma, Windows muestra el aviso de SmartScreen al abrir un
+instalador descargado de Internet.
+
 ## Estado del proyecto
 
 Hecho: andamiaje completo, esquema migrado, lógica de horarios con tests, la
@@ -512,7 +556,8 @@ cancelación de cargas obsoletas.
 
 ## Entorno de desarrollo verificado
 
-Windows 11, Go 1.27.4, Node 26, npm 11, Wails v3.1.0, PostgreSQL 18 local.
+Windows 11, Go 1.27.4, Node 26, npm 11, Wails v3.1.0, PostgreSQL 18 local,
+NSIS 3.13.
 El usuario final usa macOS; ver "Despliegue" en `docs/SPEC.md`.
 
 Los saltos de línea son LF en todas las plataformas: lo fija `.gitattributes`,

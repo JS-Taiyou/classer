@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 
 ####
 ## Please note: Template replacements don't work in this file. They are provided with default defines like
@@ -35,12 +35,18 @@ Unicode true
 ####
 !include "wails_tools.nsh"
 
+# Los mensajes del instalador van en español. wails_tools.nsh solo define
+# estos textos si no vienen ya definidos aquí.
+!define WAILS_WIN10_REQUIRED "Classer necesita Windows 10 (o Windows Server 2016) o posterior."
+!define WAILS_ARCHITECTURE_NOT_SUPPORTED "Classer no se puede instalar en este equipo: el instalador no es para la arquitectura de este equipo."
+!define WAILS_INSTALL_WEBVIEW_DETAILPRINT "Instalando: el runtime de WebView2"
+
 # The version information for this two must consist of 4 parts
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion    "${INFO_PRODUCTVERSION}.0"
 
 VIAddVersionKey "CompanyName"     "${INFO_COMPANYNAME}"
-VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
+VIAddVersionKey "FileDescription" "Instalador de ${INFO_PRODUCTNAME}"
 VIAddVersionKey "ProductVersion"  "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "FileVersion"     "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "LegalCopyright"  "${INFO_COPYRIGHT}"
@@ -65,17 +71,20 @@ ManifestDPIAware true
 
 !insertmacro MUI_UNPAGE_INSTFILES # Uninstalling page
 
-!insertmacro MUI_LANGUAGE "English" # Set the Language of the installer
+# Español neutro: es la variante de NSIS sin localismos de un solo país.
+!insertmacro MUI_LANGUAGE "SpanishInternational"
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
 #!uninstfinalize 'signtool --file "%1"'
 #!finalize 'signtool --file "%1"'
 
 Name "${INFO_PRODUCTNAME}"
-OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
 !if "${WAILS_INSTALL_SCOPE}" == "user"
+    # La instalación por usuario va en su propio archivo, para no pisar la de equipo.
+    OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer-usuario.exe"
     InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
 !else
+    OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the installer's file.
     InstallDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
 !endif
 ShowInstDetails show # This will always show the installation details.

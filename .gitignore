@@ -1,8 +1,15 @@
-.task
-.wails
 bin
 frontend/dist
 frontend/node_modules
+.task
+.wails
+
+# Descargas y salidas intermedias de los empaquetados.
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+build/linux/appimage/build/
+build/linux/appimage/classer
+build/linux/appimage/classer.png
+build/linux/classer.desktop
 
 # La CLI de skills crea aquí enlaces (junctions) con rutas absolutas de esta
 # máquina hacia .agents/skills. Las copias canónicas son .agents/skills.

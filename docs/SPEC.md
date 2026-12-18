@@ -654,23 +654,44 @@ cinco materias, cinco ciclos, veinte grupos y sus bloques.
 - Todos los datos son inventados: correos en `example.com` y teléfonos que
   empiezan por 0000.
 
-### macOS
+### Instaladores
 
-El usuario final trabaja en macOS.
+El binario que da `wails3 task build` es un ejecutable suelto: no se registra
+entre los programas instalados. Cada sistema tiene su instalador, y cada uno
+se compila en su propio sistema, una sola vez; el resultado sirve para
+cualquier equipo de ese sistema y arquitectura.
 
-- **Compilar en el Mac** es el camino normal. Requiere Go, Node y las Command
-  Line Tools de Xcode. `wails3 task build` da el binario,
-  `wails3 task darwin:package` el `.app` y `wails3 task darwin:package:dmg` el `.dmg`.
-- **Compilar desde Windows es posible pero experimental:** con el backend sin
-  CGO (`-tags purego`) o con el contenedor de compilación cruzada. El resultado
-  no se puede probar desde Windows.
-- **Recomendado para distribuir:** compilar en macOS o con GitHub Actions
-  (`macos-latest`, gratis para repos públicos) en cada tag.
-- Una app sin firmar activa Gatekeeper: el usuario tiene que aprobarla en
-  Ajustes del Sistema. Para evitarlo hace falta firmar y notarizar con una
-  cuenta de Apple Developer.
+- **Windows, probado.** `wails3 task package` crea
+  `bin/classer-amd64-installer.exe` con NSIS: asistente en español, atajos en
+  el escritorio y en el menú Inicio, y entrada en los programas instalados,
+  desde donde se desinstala. Pide permiso de administrador e instala en
+  `Program Files\Jorge Pablo Solis Balderas\Classer`. Con
+  `INSTALL_SCOPE=user` se genera `bin/classer-amd64-installer-usuario.exe`,
+  que no pide permiso e instala solo para el usuario que lo corre. Si el
+  equipo no tiene el runtime de WebView2, el instalador lo descarga.
+  Desinstalar conserva `%APPDATA%\classer\config.json`.
+- **macOS, sin verificar.** En una Mac, `wails3 task darwin:package:universal`
+  da `bin/classer.app` para Apple Silicon e Intel, y `wails3 task
+  darwin:package:dmg` da `bin/classer.dmg`. Requiere Go, Node y las Command
+  Line Tools de Xcode.
+- **Linux, sin verificar.** `wails3 task linux:package` crea un AppImage y
+  paquetes deb, rpm y de Arch.
 
-> La compilación para macOS **no se ha verificado**: se desarrolló y probó en Windows.
+Sin certificado de firma, los instaladores van sin firmar. Windows muestra
+SmartScreen al abrir uno descargado de Internet. En macOS, una app sin firmar
+activa Gatekeeper: el usuario tiene que aprobarla en Ajustes del Sistema. Para
+evitarlo hace falta firmar y notarizar con una cuenta de Apple Developer.
+
+> El instalador por equipo de Windows se compiló y no se instaló: necesita el
+> permiso de administrador, que solo puede aceptar una persona. El de usuario
+> sí se instaló y se desinstaló de verdad. **Los empaquetados de macOS y de
+> Linux no se han verificado**: se desarrolló y probó en Windows.
+
+Compilar para macOS desde Windows es posible pero experimental: con el backend
+sin CGO (`-tags purego`) o con el contenedor de compilación cruzada. El
+resultado no se puede probar desde Windows. Para distribuir, lo recomendado es
+compilar en cada sistema o con GitHub Actions (`macos-latest`, `ubuntu-latest`
+y `windows-latest`) en cada tag.
 
 ## 15. Posibilidad a revisitar: PowerSync
 
