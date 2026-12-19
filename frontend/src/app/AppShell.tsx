@@ -14,6 +14,7 @@ import {
 import { toast, Toaster } from "@/components/ui/toast"
 import { Badge } from "@/components/ui/badge"
 import { AvisoColisiones } from "@/components/AvisoColisiones"
+import { SelectorDeTema } from "@/components/SelectorDeTema"
 import {
   Sidebar,
   SidebarContent,
@@ -107,6 +108,7 @@ export function AppShell() {
               </TooltipContent>
             </Tooltip>
           ) : null}
+          <SelectorDeTema />
         </header>
         {/* El área de contenido mide lo que queda de la ventana: así una página
             puede dejar que una tabla o un calendario se desplace por dentro. */}

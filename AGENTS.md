@@ -32,6 +32,11 @@ calendarios_service.go    CalendariosService: la semana de un ciclo, con
                           filtros y las clases en colisión marcadas.
 busqueda_service.go       BusquedaService: la búsqueda avanzada.
 configuracion_service.go ConfiguracionService: ajustes globales.
+tema_service.go          TemaService: el tema de la interfaz (claro, oscuro o el
+                         del sistema), guardado en la configuración local, y
+                         cómo lo toma la ventana nativa al crearse.
+tema_barra_*.go          Cambio en caliente de la barra de título nativa: directo
+                         a DWM en Windows, nada en los demás sistemas.
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
                          del navegador (servidor).
@@ -48,12 +53,12 @@ internal/
     storetest/           Reparto de la base de pruebas entre paquetes de test.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
   seed/                  Datos de demostración y su comprobación.
-  config/                Configuración local (DSN), fuera del repositorio.
+  config/                Configuración local (DSN y tema), fuera del repositorio.
                          Se guarda en un archivo aparte y se reemplaza.
 cmd/seed/                Comando que carga los datos de demostración.
 frontend/
   bindings/              GENERADO por Wails. No se edita a mano.
-  src/app/               Router, estado global y marco de la aplicación.
+  src/app/               Router, estado global, tema y marco de la aplicación.
   src/features/<area>/   Una carpeta por área funcional.
   src/components/        Componentes propios (ui/ es de shadcn).
     horario/             Editor de horario, sus avisos y la vista previa semanal.
@@ -71,6 +76,8 @@ frontend/
   src/lib/texto.ts       Comparar sin acentos, dar formato a fechas y horas.
   src/lib/listas.ts      Agrupar listas y formar plurales.
   src/lib/archivos.ts    Descarga de archivos cuando no hay ventana nativa.
+  src/lib/tema.ts        Resolver el tema elegido (puro), aplicarlo a la página y
+                         la copia para pintar sin esperar.
   src/hooks/             Hooks compartidos.
 docs/SPEC.md             Especificación funcional y plan por hitos.
 build/                   Empaquetado de Wails. Los assets (iconos, Info.plist,
@@ -459,6 +466,9 @@ En producción la base está en Neon, en la nube.
     `*Group`; si no, la aplicación se rompe al abrir el menú.
   - Un control deshabilitado dentro de un tooltip va envuelto en un `span`
     (`src/components/NoDisponible.tsx`).
+  - Las opciones de un menú que son de casilla o de opción única
+    (`DropdownMenuCheckboxItem`, `DropdownMenuRadioItem`) dejan el menú abierto
+    al elegirlas, para ver el cambio: ponles `closeOnSelect` si debe cerrarse.
 - Rutas con hash (`createHashRouter`): la interfaz se sirve desde el esquema
   propio de la ventana. Cada página es una ruta perezosa, declarada con
   `pagina(async () => (await import("…/ruta")).Pagina)`: su código se carga la
@@ -484,6 +494,36 @@ En producción la base está en Neon, en la nube.
   (una lista de errores) debe llevar `max-h-[calc(100svh-2rem)] overflow-y-auto`
   en su `className`, y la lista larga, su propio `max-h` con desplazamiento.
   Si no, en una ventana baja los botones quedan fuera del alcance.
+
+### Tema de la interfaz
+
+- El tema (claro, oscuro o el del sistema) lo guarda Go en la configuración
+  local (`tema` en `config.json`; enum `config.Tema`), y no el navegador ni la
+  base de datos. Es un gusto de quien usa la instalación, y la ventana nativa
+  lo necesita **antes** de que arranque la interfaz: su barra de título solo
+  admite el tema al crearse (`Windows.Theme` y `Mac.Appearance` en `main.go`).
+- Todo lo propio usa clases semánticas (`bg-background`,
+  `text-muted-foreground`, `text-destructive`…) o trae su variante `dark:`.
+  Un color fijo (`bg-white`, `text-amber-700`) va siempre con su `dark:`.
+- Los colores que elige el usuario (materia, profesor, sede) solo van como
+  fondo de un punto, o de una tarjeta mezclada con `color-mix(… var(--background))`.
+  Nunca como color de texto: sobre fondo oscuro muchos no se leen.
+- `color-scheme` (en `index.css`) va con la clase `dark`. Así los controles
+  nativos (fecha, hora, color, desplazamiento) siguen el tema elegido y no el
+  del sistema.
+- Sin parpadeo al arrancar: `index.html` aplica antes del primer dibujo la
+  copia que `src/lib/tema.ts` deja en `localStorage` (`classer.tema`), y
+  `main.tsx` dibuja cuando Go responde con el tema que manda. La regla que
+  resuelve el tema está en esos dos sitios: si cambias una, cambia la otra.
+- `TemaProvider` (`src/app/TemaApp.tsx`) es el dueño del estado; el control es
+  `src/components/SelectorDeTema.tsx`. El estado del sistema se lee con
+  `useSistemaOscuro`, que se entera si cambia.
+- El cambio en caliente de la barra de título nativa solo existe en Windows
+  (`tema_barra_windows.go`, directo a DWM, porque Wails 3.1 no lo expone). En
+  macOS y en Linux la barra toma el tema al reabrir la aplicación.
+- En modo servidor el tema es el del `config.json` del servidor: lo comparten
+  todos los que se conecten. Para probar sin tocar el del usuario, arranca con
+  `APPDATA` apuntando a una carpeta temporal y `CLASSER_DB_DSN` en el entorno.
 
 ### Exportar archivos
 
@@ -576,6 +616,11 @@ cambiar lo que hace la aplicación: errores y contexto según el contrato de
 Wails v3.1, Go 1.27, orden por varias claves en una sola pasada, borrados a
 prueba de carrera, configuración guardada de forma atómica, rutas perezosas y
 cancelación de cargas obsoletas.
+
+Después llegaron el exporte del horario de cada profesor, los instaladores y el
+tema claro u oscuro elegible (rama `tema-oscuro`). Del tema, lo que no es
+obvio: lo guarda Go en la configuración local, no el navegador, para que la
+ventana nativa nazca ya con él; ver «Tema de la interfaz».
 
 ## Entorno de desarrollo verificado
 

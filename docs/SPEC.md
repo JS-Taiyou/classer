@@ -3,9 +3,9 @@
 Aplicación de escritorio que asiste en la asignación de horarios de profesores.
 
 - **Estado:** los cuatro hitos del plan hechos (ver §12), más las colisiones
-  sin resolver, el exporte del horario de cada profesor y los instaladores de
-  Windows (§14). Desarrollada y probada en Windows; sin verificar en macOS ni
-  en Linux.
+  sin resolver, el exporte del horario de cada profesor, los instaladores de
+  Windows (§14) y el tema claro u oscuro (§9.1). Desarrollada y probada en
+  Windows; sin verificar en macOS ni en Linux.
 - **Última actualización:** 2026-12-18.
 
 Este documento es la fuente de verdad de *qué* debe hacer Classer. *Cómo* está
@@ -288,7 +288,15 @@ Matemáticas I · Sede Norte
 
 Barra lateral: Sedes, Profesores, Materias, **Ciclos**, Grupos, Calendario,
 Búsqueda avanzada y **Configuración**. Encabezado con el estado de la base de
-datos.
+datos y el **tema**.
+
+El tema es claro, oscuro o el del sistema. Por defecto es el del sistema, y lo
+sigue si cambia mientras la aplicación está abierta. Se elige en el encabezado
+y Classer lo recuerda. Con él cambia toda la interfaz y, en la ventana nativa,
+el fondo y la barra de título: la ventana nace ya con el tema guardado y, en
+Windows, la barra cambia además al instante. En macOS y en Linux la barra de
+título toma el tema elegido al volver a abrir la aplicación. La pantalla de
+conexión usa el tema guardado, aunque ahí no se ofrece el control.
 
 ### 9.2 Sedes
 

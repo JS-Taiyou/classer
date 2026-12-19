@@ -56,6 +56,9 @@ groups belong to terms, and past terms are preserved.
   the calendar.
 - **Export to Excel.** A whole term —one sheet per campus plus one for
   teachers— or a teacher's schedule, choosing the terms.
+- **Light or dark.** The theme is chosen in the header and Classer remembers
+  it. By default it follows the system, and in the desktop app the window's
+  title bar matches.
 
 ## Screenshots
 
@@ -66,6 +69,10 @@ groups belong to terms, and past terms are preserved.
 The schedule editor, with the week preview and the live review:
 
 ![A group's schedule editor, with the week preview and the schedule review](docs/img/horario.png)
+
+And the same calendar as at the top, in dark mode:
+
+![Classer's weekly calendar in dark mode, with the classes colored by subject](docs/img/calendario-oscuro.png)
 
 ## How it's built
 
@@ -200,7 +207,8 @@ macOS and Linux each installer is built on its own system; the commands are in
 
 The spec's plan is complete: the foundations; teachers, subjects and terms;
 groups with their schedule editor; calendars; and advanced search. Unresolved
-clashes and the export of each teacher's schedule were added on top.
+clashes, the export of each teacher's schedule and the light or dark theme
+were added on top.
 
 It is **developed and tested on Windows 11**. The macOS and Linux installers
 are prepared, but unverified.

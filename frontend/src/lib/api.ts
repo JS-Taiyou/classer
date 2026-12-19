@@ -12,8 +12,10 @@ import {
   MateriasService,
   ProfesoresService,
   SedesService,
+  TemaService,
 } from "../../bindings/github.com/JS-Taiyou/classer"
 import type { CicloConEstado } from "../../bindings/github.com/JS-Taiyou/classer"
+import { Tema } from "../../bindings/github.com/JS-Taiyou/classer/internal/config/models"
 import { DuracionCiclo, EstadoCiclo, ModalidadBloque } from "../../bindings/github.com/JS-Taiyou/classer/internal/domain/models"
 import { TipoDeResultado } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
 import type { Revision } from "../../bindings/github.com/JS-Taiyou/classer/internal/scheduling/models"
@@ -30,9 +32,11 @@ export {
   MateriasService,
   ProfesoresService,
   SedesService,
+  TemaService,
   DuracionCiclo,
   EstadoCiclo,
   ModalidadBloque,
+  Tema,
   TipoDeResultado,
 }
 export type {

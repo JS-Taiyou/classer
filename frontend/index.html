@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Classer</title>
+    <script>
+      // Deja aplicado el último tema antes del primer dibujo, para que no
+      // parpadee. La copia la deja src/lib/tema.ts, con esta misma regla; el
+      // tema que manda es el que tiene guardado Go, y la aplicación lo aplica
+      // en cuanto responde.
+      ;(function () {
+        try {
+          var tema = localStorage.getItem("classer.tema") || "sistema"
+          if (tema === "oscuro" || (tema === "sistema" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+            document.documentElement.classList.add("dark")
+          }
+        } catch (error) {
+          /* sin almacenamiento: se aplicará cuando responda Go */
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

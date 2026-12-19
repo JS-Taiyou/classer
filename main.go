@@ -43,6 +43,7 @@ func main() {
 			application.NewService(&GruposService{conexion: conexion}),
 			application.NewService(&CalendariosService{conexion: conexion}),
 			application.NewService(&BusquedaService{conexion: conexion}),
+			application.NewService(&TemaService{}),
 		},
 		// El detalle de un error de un servicio (ver ErrorAPI) llega a la
 		// interfaz en la propiedad `cause` de la excepción; Error() es solo el
@@ -57,13 +58,20 @@ func main() {
 		OnShutdown: conexion.cerrar,
 	})
 
+	// La ventana nace ya con el tema guardado: así el fondo no desentona al
+	// redimensionar y la barra de título nativa, que solo lo admite al crearse,
+	// va a juego con la interfaz desde el primer momento.
+	tema := cfg.Tema.Normalizada()
+
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Classer",
 		Width:            1280,
 		Height:           800,
 		MinWidth:         1024,
 		MinHeight:        680,
-		BackgroundColour: application.NewRGB(250, 250, 250),
+		BackgroundColour: fondoDeVentana(tema.EsOscuro(app.Env.IsDarkMode())),
+		Windows:          application.WindowsWindow{Theme: temaDeWindows(tema)},
+		Mac:              application.MacWindow{Appearance: aparienciaDeMac(tema)},
 		URL:              "/",
 	})
 

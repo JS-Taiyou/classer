@@ -52,6 +52,9 @@ grupos pertenecen a ciclos, y los ciclos pasados se conservan.
   calendario.
 - **Exportar a Excel.** Un ciclo completo —una hoja por sede y una de
   profesores— o el horario de un profesor, eligiendo los ciclos.
+- **Claro u oscuro.** El tema se elige en el encabezado y Classer lo recuerda.
+  Por defecto sigue al sistema, y en la aplicación de escritorio la barra de
+  título de la ventana va a juego.
 
 ## Capturas
 
@@ -62,6 +65,10 @@ grupos pertenecen a ciclos, y los ciclos pasados se conservan.
 El editor de horario, con la vista previa de la semana y la revisión en vivo:
 
 ![Editor de horario de un grupo, con la vista previa de la semana y la revisión del horario](docs/img/horario.png)
+
+Y el mismo calendario del inicio, con el tema oscuro:
+
+![Calendario semanal de Classer con el tema oscuro, con las clases coloreadas por materia](docs/img/calendario-oscuro.png)
 
 ## Cómo está hecho
 
@@ -196,8 +203,8 @@ compila en su propio sistema; los comandos están en «Despliegue» de
 
 El plan de la especificación está completo: cimientos; profesores, materias y
 ciclos; grupos con su editor de horario; calendarios; y búsqueda avanzada. A
-eso se sumaron las colisiones sin resolver y la exportación del horario de
-cada profesor.
+eso se sumaron las colisiones sin resolver, la exportación del horario de
+cada profesor y el tema claro u oscuro.
 
 Está **desarrollada y probada en Windows 11**. Los instaladores de macOS y de
 Linux están preparados, pero sin verificar.

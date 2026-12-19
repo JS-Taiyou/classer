@@ -11,6 +11,7 @@ import * as GruposService from "./gruposservice.js";
 import * as MateriasService from "./materiasservice.js";
 import * as ProfesoresService from "./profesoresservice.js";
 import * as SedesService from "./sedesservice.js";
+import * as TemaService from "./temaservice.js";
 export {
     AppService,
     AulasService,
@@ -21,7 +22,8 @@ export {
     GruposService,
     MateriasService,
     ProfesoresService,
-    SedesService
+    SedesService,
+    TemaService
 };
 
 export type {

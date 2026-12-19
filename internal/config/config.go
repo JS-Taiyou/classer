@@ -24,6 +24,10 @@ type Config struct {
 		// donde corren los tests de integración. Es opcional.
 		DSNPruebas string `json:"dsnPruebas,omitempty"`
 	} `json:"database"`
+	// Tema es el aspecto de la interfaz. No es un dato de la institución sino
+	// de quien usa esta instalación, igual que la conexión; y lo lee Go al
+	// arrancar, para crear la ventana con ese tema.
+	Tema Tema `json:"tema,omitempty"`
 }
 
 // Ruta devuelve la ruta del archivo de configuración.
@@ -46,6 +50,7 @@ func Cargar() (Config, error) {
 	datos, err := os.ReadFile(ruta)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
+			cfg.Tema = cfg.Tema.Normalizada()
 			return cfg, nil
 		}
 		return cfg, fmt.Errorf("no se pudo leer la configuración: %w", err)
@@ -53,6 +58,9 @@ func Cargar() (Config, error) {
 	if err := json.Unmarshal(datos, &cfg); err != nil {
 		return Config{}, fmt.Errorf("la configuración no es un JSON válido: %w", err)
 	}
+	// Un archivo sin tema, o de una versión que lo escribía distinto, equivale
+	// al tema del sistema.
+	cfg.Tema = cfg.Tema.Normalizada()
 	return cfg, nil
 }
 

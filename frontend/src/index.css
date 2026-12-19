@@ -51,6 +51,9 @@
 }
 
 :root {
+    /* Con esto los controles nativos (desplazamiento, hora, color) siguen el
+       tema de la interfaz y no el del sistema. */
+    color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -86,6 +89,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);

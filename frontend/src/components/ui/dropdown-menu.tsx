@@ -176,10 +176,12 @@ function DropdownMenuCheckboxItem({
   )
 }
 
-function DropdownMenuRadioGroup({
+// El grupo es genérico para que el valor que entrega sea del tipo del que
+// recibe (por ejemplo, un enum de los bindings) y no un simple string.
+function DropdownMenuRadioGroup<T extends string>({
   ...props
-}: React.ComponentProps<typeof MenuPrimitive.MenuRadioGroup>) {
-  return <MenuPrimitive.MenuRadioGroup {...props} />
+}: React.ComponentProps<typeof MenuPrimitive.MenuRadioGroup<T>>) {
+  return <MenuPrimitive.MenuRadioGroup<T> {...props} />
 }
 
 function DropdownMenuRadioItem({
