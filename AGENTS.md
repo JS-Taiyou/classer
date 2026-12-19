@@ -608,10 +608,12 @@ En producción la base está en Neon, en la nube.
   escritorio abre el diálogo del sistema y escribe el archivo; en modo
   servidor devuelve el contenido en base64 y el navegador lo descarga
   (`src/lib/archivos.ts`).
-- Hay dos libros. `CicloExcel`: una hoja por sede y una de profesores.
-  `ProfesorExcel`: una hoja de resumen y una por ciclo, con las clases del
-  profesor por día y por hora. El cierre de cada hoja de lista (total,
-  encabezado, anchos y paneles) lo comparten mediante `remateDeHoja`.
+- Hay dos libros. `CicloExcel`: una hoja de profesores, la primera, y una por
+  sede. `ProfesorExcel`: una hoja de resumen y una por ciclo, con las clases del
+  profesor por día y por hora. En los dos el resumen va primero porque se crea
+  antes: Excel muestra las hojas en el orden en que se crean. El cierre de cada
+  hoja de lista (total, encabezado, anchos y paneles) lo comparten mediante
+  `remateDeHoja`.
 - El del profesor se pide desde su ficha (`features/profesores/
   DialogoDeExportacion.tsx`): `ProfesoresService.CiclosDelProfesor` da los
   ciclos en los que tiene grupos, con su estado, y `ExportarExcel(id,

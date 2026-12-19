@@ -189,20 +189,17 @@ func TestNombreArchivoProfesor(t *testing.T) {
 }
 
 func TestCicloExcel(t *testing.T) {
-	_, hojas := leer(t, datosDeEjemplo())
+	f, hojas := leer(t, datosDeEjemplo())
 
-	t.Run("una hoja por sede y al final la de profesores", func(t *testing.T) {
-		got := make([]string, 0, len(hojas))
-		for _, nombre := range []string{"Centro", "Del Valle", "Profesores"} {
-			if _, ok := hojas[nombre]; !ok {
-				t.Errorf("falta la hoja %s", nombre)
-			}
+	t.Run("la de profesores va primero y detrás una hoja por sede", func(t *testing.T) {
+		// Excel muestra las hojas en el orden de esta lista.
+		if got := strings.Join(f.GetSheetList(), "|"); got != "Profesores|Centro|Del Valle" {
+			t.Errorf("hojas = %q, se esperaba Profesores|Centro|Del Valle", got)
 		}
-		for nombre := range hojas {
-			got = append(got, nombre)
-		}
-		if len(hojas) != 3 {
-			t.Errorf("hojas = %v, se esperaban solo Centro, Del Valle y Profesores", got)
+		// Y el libro abre en la primera: al borrar la hoja con la que arranca
+		// excelize no se queda apuntando a una que ya no existe.
+		if activa := f.GetActiveSheetIndex(); activa != 0 {
+			t.Errorf("el libro abre en la hoja %d, se esperaba la primera", activa)
 		}
 	})
 

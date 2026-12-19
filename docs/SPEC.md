@@ -396,18 +396,19 @@ Ajustes globales, para toda la institución:
 Desde la lista de ciclos. En la aplicación de escritorio se guarda con el
 diálogo del sistema, proponiendo `Classer - <ciclo>.xlsx`.
 
-El libro tiene **una hoja por sede** y una última hoja de **Profesores**:
+El libro tiene una primera hoja de **Profesores** y **una hoja por sede**:
 
+- **Hoja de Profesores:** va primero, y el libro abre en ella. Todos los
+  profesores, con correo, teléfonos, las sedes y los grupos que tienen en ese
+  ciclo y la columna **Total de horas asignadas** (sus horas de clase por
+  semana del ciclo). Los que no tienen grupos aparecen con 0. Cada profesor
+  ocupa una sola fila aunque dé clase en varias sedes: sus horas se suman.
 - **Hoja de sede:** un grupo por fila, con `Grupo`, `Materia`, `Profesor` y una
   columna por día de lunes a domingo. Cada celda trae el horario (`10:00–12:00`)
   y, debajo, el aula (o "A distancia") y el descanso si lo hay. Un grupo con dos
   reuniones el mismo día las muestra las dos. La última columna, **Horas de
   clase**, son las horas semanales del grupo, y al pie va el total de la sede.
   Se ordena por materia y luego por grupo.
-- **Hoja de Profesores:** todos los profesores, con correo, teléfonos, las sedes
-  y los grupos que tienen en ese ciclo y la columna **Total de horas asignadas**
-  (sus horas de clase por semana del ciclo). Los que no tienen grupos aparecen
-  con 0.
 
 Los descansos no cuentan como horas de clase, igual que en el resto de la app.
 El RFC no se exporta: es un dato fiscal que no hace falta para repartir

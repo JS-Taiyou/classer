@@ -50,8 +50,8 @@ grupos pertenecen a ciclos, y los ciclos pasados se conservan.
 - **Búsqueda avanzada.** Combina sede, materia, profesor, ciclo, día, aula,
   modalidad, hora de inicio y horas por semana, y lleva los resultados al
   calendario.
-- **Exportar a Excel.** Un ciclo completo —una hoja por sede y una de
-  profesores— o el horario de un profesor, eligiendo los ciclos.
+- **Exportar a Excel.** Un ciclo completo —una hoja de profesores y una por
+  sede— o el horario de un profesor, eligiendo los ciclos.
 - **Claro u oscuro.** El tema se elige en el encabezado y Classer lo recuerda.
   Por defecto sigue al sistema, y en la aplicación de escritorio la barra de
   título de la ventana va a juego.

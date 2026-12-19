@@ -43,8 +43,9 @@ export function Eliminar(id: string): $CancellablePromise<void> {
 }
 
 /**
- * ExportarExcel genera el libro de un ciclo: una hoja por sede con sus grupos
- * y una hoja con todos los profesores y sus horas (ver reports.CicloExcel).
+ * ExportarExcel genera el libro de un ciclo: una hoja con todos los profesores
+ * y sus horas, la primera, y una hoja por sede con sus grupos (ver
+ * reports.CicloExcel).
  */
 export function ExportarExcel(id: string): $CancellablePromise<$models.Exportacion> {
     return $Call.ByID(3088819648, id);

@@ -230,8 +230,9 @@ func (s *CiclosService) Eliminar(ctx context.Context, id string) error {
 	return errorAPI(st.EliminarCiclo(ctx, id))
 }
 
-// ExportarExcel genera el libro de un ciclo: una hoja por sede con sus grupos
-// y una hoja con todos los profesores y sus horas (ver reports.CicloExcel).
+// ExportarExcel genera el libro de un ciclo: una hoja con todos los profesores
+// y sus horas, la primera, y una hoja por sede con sus grupos (ver
+// reports.CicloExcel).
 func (s *CiclosService) ExportarExcel(ctx context.Context, id string) (Exportacion, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {

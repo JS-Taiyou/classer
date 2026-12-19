@@ -14,7 +14,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// NombreHojaProfesores es la hoja final del libro de un ciclo, con todos los
+// NombreHojaProfesores es la primera hoja del libro de un ciclo, con todos los
 // profesores.
 const NombreHojaProfesores = "Profesores"
 
@@ -108,9 +108,12 @@ func nombreDeArchivo(texto string) string {
 	}, texto)
 }
 
-// CicloExcel genera el libro de un ciclo: una hoja por sede, con la lista de
-// sus grupos, la materia, el profesor y el horario de cada uno, y una hoja final
-// con todos los profesores y las horas que tienen asignadas en el ciclo.
+// CicloExcel genera el libro de un ciclo: una hoja con todos los profesores y
+// las horas que tienen asignadas en el ciclo, y una hoja por sede con la lista
+// de sus grupos, la materia, el profesor y el horario de cada uno.
+//
+// La de profesores va primero, y el libro abre en ella. Excel muestra las
+// hojas en el orden en que se crean, así que se crea antes que las de sede.
 func CicloExcel(datos DatosCiclo) (*bytes.Buffer, error) {
 	f := excelize.NewFile()
 	e, err := nuevosEstilos(f)
@@ -118,6 +121,9 @@ func CicloExcel(datos DatosCiclo) (*bytes.Buffer, error) {
 		return nil, err
 	}
 
+	if err := hojaDeProfesores(f, e, datos); err != nil {
+		return nil, fmt.Errorf("no se pudo generar la hoja de profesores: %w", err)
+	}
 	usados := map[string]bool{NombreHojaProfesores: true}
 	for _, sede := range domain.Ordenar(datos.Sedes, func(s domain.Sede) string { return s.Nombre }) {
 		grupos := make([]domain.GrupoDetalle, 0)
@@ -129,9 +135,6 @@ func CicloExcel(datos DatosCiclo) (*bytes.Buffer, error) {
 		if err := hojaDeSede(f, e, nombreHoja(sede.Nombre, usados), grupos); err != nil {
 			return nil, fmt.Errorf("no se pudo generar la hoja de la sede %s: %w", sede.Nombre, err)
 		}
-	}
-	if err := hojaDeProfesores(f, e, datos); err != nil {
-		return nil, fmt.Errorf("no se pudo generar la hoja de profesores: %w", err)
 	}
 	if err := f.DeleteSheet(hojaBase); err != nil {
 		return nil, err
@@ -229,7 +232,8 @@ func remateDeHoja(f *excelize.File, e estilos, hoja string, filas int, etiqueta 
 }
 
 // hojaDeProfesores escribe todos los profesores, con las sedes y los grupos que
-// tienen en el ciclo y la suma de sus horas de clase semanales.
+// tienen en el ciclo y la suma de sus horas de clase semanales. Cada profesor
+// ocupa una sola fila aunque dé clase en varias sedes: sus horas se suman.
 func hojaDeProfesores(f *excelize.File, e estilos, datos DatosCiclo) error {
 	hoja := NombreHojaProfesores
 	titulos := []string{"Profesor", "Correo", "Teléfonos", "Sedes", "Grupos", columnaHorasProfesor}

@@ -54,8 +54,8 @@ groups belong to terms, and past terms are preserved.
 - **Advanced search.** Combines campus, subject, teacher, term, weekday,
   classroom, modality, start time and weekly hours, and sends the results to
   the calendar.
-- **Export to Excel.** A whole term —one sheet per campus plus one for
-  teachers— or a teacher's schedule, choosing the terms.
+- **Export to Excel.** A whole term —one sheet for teachers plus one per
+  campus— or a teacher's schedule, choosing the terms.
 - **Light or dark.** The theme is chosen in the header and Classer remembers
   it. By default it follows the system, and in the desktop app the window's
   title bar matches.

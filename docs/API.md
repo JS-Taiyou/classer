@@ -152,7 +152,7 @@ responden al crear, al leer o actualizar y al borrar.
 | `GET /ciclos/{id}` | Devuelve un ciclo. |
 | `PUT /ciclos/{id}` | Actualiza. Si las fechas nuevas dejan clases del mismo profesor pisándose, responde `409` con tipo `colisiones`; repite la petición con `aceptarColisiones` para aceptarlo. |
 | `DELETE /ciclos/{id}` | Borra. No se puede si tiene grupos. |
-| `GET /ciclos/{id}/excel` | El ciclo en un libro de Excel: una hoja por sede y una de profesores. |
+| `GET /ciclos/{id}/excel` | El ciclo en un libro de Excel: una hoja con todos los profesores, la primera, y una por sede con sus grupos. |
 
 ### Grupos
 

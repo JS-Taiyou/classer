@@ -273,7 +273,7 @@ const tipoXLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sh
 func (a *api) excelDeCiclo() operacion {
 	return operacion{
 		metodo: http.MethodGet, ruta: "/ciclos/{id}/excel",
-		descripcion: "El ciclo en un libro de Excel: una hoja por sede y una de profesores. Responde el archivo .xlsx.",
+		descripcion: "El ciclo en un libro de Excel: una hoja con todos los profesores, la primera, y una por sede con sus grupos. Responde el archivo .xlsx.",
 		manejador: func(w http.ResponseWriter, r *http.Request) {
 			export, err := a.ciclos.ExportarExcel(r.Context(), r.PathValue("id"))
 			if err != nil {
