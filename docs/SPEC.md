@@ -294,7 +294,7 @@ El tema es claro, oscuro o el del sistema. Por defecto es el del sistema, y lo
 sigue si cambia mientras la aplicación está abierta. Se elige en el encabezado
 y Classer lo recuerda. Con él cambia toda la interfaz y, en la ventana nativa,
 el fondo y la barra de título: la ventana nace ya con el tema guardado y, en
-Windows, la barra cambia además al instante. En macOS y en Linux la barra de
+Windows y en macOS, la barra cambia además al instante. En Linux la barra de
 título toma el tema elegido al volver a abrir la aplicación. La pantalla de
 conexión usa el tema guardado, aunque ahí no se ofrece el control.
 

@@ -54,8 +54,8 @@ func (s *TemaService) Guardar(ctx context.Context, tema config.Tema) (config.Tem
 }
 
 // aplicarALaVentana actualiza la ventana desde la que se llama, que sigue
-// abierta con el tema de antes: el fondo, en cualquier sistema, y en Windows
-// también la barra de título.
+// abierta con el tema de antes: el fondo, en cualquier sistema, y la barra de
+// título en Windows y en macOS (ver tema_barra_*.go).
 func aplicarALaVentana(tema config.Tema) {
 	app := application.Get()
 	if app == nil {
@@ -68,7 +68,7 @@ func aplicarALaVentana(tema config.Tema) {
 	}
 	actual.SetBackgroundColour(fondoDeVentana(oscuro))
 	if ventana, ok := actual.(*application.WebviewWindow); ok {
-		cambiarTemaDeBarra(ventana, oscuro)
+		cambiarTemaDeBarra(ventana, tema, oscuro)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/JS-Taiyou/classer/internal/config"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -31,8 +32,9 @@ const (
 // cambiarTemaDeBarra pinta en el tema indicado la barra de título de una
 // ventana que ya está abierta. Wails 3.1 solo permite fijarlo al crearla (la
 // opción Windows.Theme), así que el cambio en caliente va directo a DWM, con
-// la misma llamada que Wails usa por dentro.
-func cambiarTemaDeBarra(ventana *application.WebviewWindow, oscuro bool) {
+// la misma llamada que Wails usa por dentro. Con el del sistema se pinta el
+// que el sistema usa en ese momento.
+func cambiarTemaDeBarra(ventana *application.WebviewWindow, _ config.Tema, oscuro bool) {
 	hwnd := ventana.NativeWindow()
 	if hwnd == nil {
 		return

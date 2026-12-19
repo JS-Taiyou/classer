@@ -35,8 +35,9 @@ configuracion_service.go ConfiguracionService: ajustes globales.
 tema_service.go          TemaService: el tema de la interfaz (claro, oscuro o el
                          del sistema), guardado en la configuración local, y
                          cómo lo toma la ventana nativa al crearse.
-tema_barra_*.go          Cambio en caliente de la barra de título nativa: directo
-                         a DWM en Windows, nada en los demás sistemas.
+tema_barra_*.go          Cambio en caliente de la barra de título nativa, que
+                         Wails 3.1 no expone: directo a DWM en Windows y a
+                         AppKit en macOS (con cgo, apariencia_darwin_*.go).
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
                          del navegador (servidor).
@@ -521,9 +522,14 @@ En producción la base está en Neon, en la nube.
 - `TemaProvider` (`src/app/TemaApp.tsx`) es el dueño del estado; el control es
   `src/components/SelectorDeTema.tsx`. El estado del sistema se lee con
   `useSistemaOscuro`, que se entera si cambia.
-- El cambio en caliente de la barra de título nativa solo existe en Windows
-  (`tema_barra_windows.go`, directo a DWM, porque Wails 3.1 no lo expone). En
-  macOS y en Linux la barra toma el tema al reabrir la aplicación.
+- El cambio en caliente de la barra de título nativa existe en Windows
+  (`tema_barra_windows.go`, directo a DWM) y en macOS (`tema_barra_darwin.go`,
+  que fija la apariencia del `NSWindow` con cgo), porque Wails 3.1 no lo expone.
+  Solo queda para el próximo arranque en Linux y en una compilación de macOS
+  sin cgo (`purego`). Lo de Windows está probado; **lo de macOS se escribió sin
+  poder compilarlo**: si se toca `apariencia_darwin_cgo.go`, compílalo en una
+  Mac. `gofmt` sí lo revisa, y ya evitó un error: en su preámbulo los
+  comentarios de bloque no se anidan, usa `//`.
 - En modo servidor el tema es el del `config.json` del servidor: lo comparten
   todos los que se conecten. Para probar sin tocar el del usuario, arranca con
   `APPDATA` apuntando a una carpeta temporal y `CLASSER_DB_DSN` en el entorno.
