@@ -45,6 +45,7 @@ export type {
   RevisionEnVivo,
   AulaEntrada,
   CicloConEstado,
+  CicloConClases,
   CicloEntrada,
   ConfiguracionEntrada,
   EstadoConexion,

@@ -1,7 +1,8 @@
 import type { BloqueExistente, Conflicto } from "@/lib/api"
 import { repartir, rangoDeHoras, type TramoOcupado } from "@/lib/calendario"
-import { DIAS, clasesDe, finDe, finDeBloque, nombreDia, nombreDiaCorto, type EstadoHorario } from "@/lib/horario"
+import { DIAS, clasesDe, finDe, finDeBloque, formatearHorario, nombreDia, nombreDiaCorto, type EstadoHorario } from "@/lib/horario"
 import { formatearHora } from "@/lib/texto"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "cn"
 
 const PX_POR_HORA = 48
@@ -120,36 +121,45 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
             {porDia.map((cajas, i) => (
               <div key={DIAS[i]} className={cn("relative border-l", diasActivos.has(DIAS[i]) ? "bg-accent/20" : "")}>
                 {cajas.map(({ caja, izquierda, ancho }, j) => (
-                  <div
-                    key={j}
-                    className={cn(
-                      "absolute overflow-hidden rounded-sm border px-1 py-0.5 text-[10px] leading-tight",
-                      caja.tipo === "candidata" && "border-foreground/20 text-white",
-                      caja.tipo === "existente" && "border-foreground/25 bg-muted text-foreground",
-                      caja.tipo === "conflicto" && "border-destructive bg-destructive/15 text-destructive",
-                    )}
-                    style={{
-                      top: ((caja.inicio - desde) / 60) * PX_POR_HORA + 1,
-                      height: Math.max(14, ((caja.fin - caja.inicio) / 60) * PX_POR_HORA - 2),
-                      left: `calc(${izquierda * 100}% + 2px)`,
-                      width: `calc(${ancho * 100}% - 4px)`,
-                      backgroundColor: caja.tipo === "candidata" ? color || "var(--primary)" : undefined,
-                    }}
-                    title={`${nombreDiaCorto(DIAS[i])} ${formatearHora(caja.inicio)} – ${formatearHora(caja.fin)} · ${caja.titulo}`}
-                  >
-                    <span className="line-clamp-2 font-medium">{caja.titulo}</span>
-                    {caja.subtitulo ? <span className="block truncate text-muted-foreground">{caja.subtitulo}</span> : null}
-                    {caja.descanso ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bg-amber-400/60 mix-blend-screen"
-                        style={{
-                          top: ((caja.descanso.inicio - caja.inicio) / Math.max(1, caja.fin - caja.inicio)) * 100,
-                          height: ((caja.descanso.fin - caja.descanso.inicio) / Math.max(1, caja.fin - caja.inicio)) * 100,
-                        }}
-                      />
-                    ) : null}
-                  </div>
+                  // Al pasar el puntero, un aviso da el horario y el grupo.
+                  <Tooltip key={j} delay={150}>
+                    <TooltipTrigger
+                      render={
+                        <div
+                          className={cn(
+                            "absolute overflow-hidden rounded-sm border px-1 py-0.5 text-[10px] leading-tight",
+                            caja.tipo === "candidata" && "border-foreground/20 text-white",
+                            caja.tipo === "existente" && "border-foreground/25 bg-muted text-foreground",
+                            caja.tipo === "conflicto" && "border-destructive bg-destructive/15 text-destructive",
+                          )}
+                          style={{
+                            top: ((caja.inicio - desde) / 60) * PX_POR_HORA + 1,
+                            height: Math.max(14, ((caja.fin - caja.inicio) / 60) * PX_POR_HORA - 2),
+                            left: `calc(${izquierda * 100}% + 2px)`,
+                            width: `calc(${ancho * 100}% - 4px)`,
+                            backgroundColor: caja.tipo === "candidata" ? color || "var(--primary)" : undefined,
+                          }}
+                        />
+                      }
+                    >
+                      <span className="line-clamp-2 font-medium">{caja.titulo}</span>
+                      {caja.subtitulo ? <span className="block truncate text-muted-foreground">{caja.subtitulo}</span> : null}
+                      {caja.descanso ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 bg-amber-400/60 mix-blend-screen"
+                          style={{
+                            top: ((caja.descanso.inicio - caja.inicio) / Math.max(1, caja.fin - caja.inicio)) * 100,
+                            height: ((caja.descanso.fin - caja.descanso.inicio) / Math.max(1, caja.fin - caja.inicio)) * 100,
+                          }}
+                        />
+                      ) : null}
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      {formatearHorario(DIAS[i], caja.inicio, caja.fin)} · {caja.titulo}
+                      {caja.subtitulo ? ` · ${caja.subtitulo}` : ""}
+                    </TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
             ))}

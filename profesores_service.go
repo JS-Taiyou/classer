@@ -3,9 +3,13 @@ package main
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
+	"github.com/JS-Taiyou/classer/internal/reports"
 	"github.com/JS-Taiyou/classer/internal/scheduling"
 	"github.com/JS-Taiyou/classer/internal/store"
 )
@@ -150,6 +154,127 @@ func (s *ProfesoresService) Ficha(ctx context.Context, id string) (FichaDeProfes
 		)
 	})
 	return ficha, nil
+}
+
+// CicloConClases es un ciclo en el que el profesor tiene grupos: los que se le
+// ofrecen al exportar su horario.
+type CicloConClases struct {
+	Ciclo  domain.Ciclo       `json:"ciclo"`
+	Estado domain.EstadoCiclo `json:"estado"`
+	// Grupos son los del profesor en ese ciclo.
+	Grupos int `json:"grupos"`
+}
+
+// CiclosDelProfesor son los ciclos en los que el profesor tiene grupos, con su
+// situación respecto a hoy, del más antiguo al más reciente.
+func (s *ProfesoresService) CiclosDelProfesor(ctx context.Context, id string) ([]CicloConClases, error) {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := contextoDeLlamada(ctx)
+	defer cancel()
+	if _, err := st.ObtenerProfesor(ctx, id); err != nil {
+		return nil, errorAPI(err)
+	}
+	grupos, err := st.GruposDeProfesores(ctx, []string{id})
+	if err != nil {
+		return nil, errorAPI(err)
+	}
+	return ciclosConClases(grupos, domain.Hoy()), nil
+}
+
+// ExportarExcel genera el libro del horario del profesor en los ciclos que se
+// pidan, por lo menos uno (ver reports.ProfesorExcel).
+func (s *ProfesoresService) ExportarExcel(ctx context.Context, id string, ciclosIDs []string) (Exportacion, error) {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return Exportacion{}, err
+	}
+	ctx, cancel := contextoDeLlamada(ctx)
+	defer cancel()
+
+	datos, err := horarioDelProfesor(ctx, st, id, ciclosIDs)
+	if err != nil {
+		return Exportacion{}, errorAPI(err)
+	}
+	// El diálogo de guardar puede tardar lo que el usuario quiera: el libro se
+	// genera antes de que venza el plazo de la llamada.
+	contenido, err := reports.ProfesorExcel(datos)
+	if err != nil {
+		return Exportacion{}, errorAPI(fmt.Errorf("no se pudo generar el archivo: %w", err))
+	}
+	resultado, err := guardarExportacion("Exportar horario a Excel", reports.NombreArchivoProfesor(datos.Profesor), contenido.Bytes())
+	return resultado, errorAPI(err)
+}
+
+// horarioDelProfesor reúne lo que va al libro del horario de un profesor: él y
+// sus grupos de los ciclos pedidos, que van del más antiguo al más reciente.
+func horarioDelProfesor(ctx context.Context, st *store.Store, profesorID string, ciclosIDs []string) (reports.DatosProfesor, error) {
+	ids := make([]string, 0, len(ciclosIDs))
+	pedidos := make(map[string]bool, len(ciclosIDs))
+	for _, id := range ciclosIDs {
+		id = strings.TrimSpace(id)
+		if id != "" && !pedidos[id] {
+			pedidos[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return reports.DatosProfesor{}, &ErrorAPI{Tipo: tipoValidacion, Mensaje: "Elige al menos un ciclo para exportar."}
+	}
+	profesor, err := st.ObtenerProfesor(ctx, profesorID)
+	if err != nil {
+		return reports.DatosProfesor{}, err
+	}
+	ciclos := make([]domain.Ciclo, 0, len(ids))
+	for _, id := range ids {
+		ciclo, err := st.ObtenerCiclo(ctx, id)
+		if err != nil {
+			return reports.DatosProfesor{}, err
+		}
+		ciclos = append(ciclos, ciclo)
+	}
+	ordenarCiclos(ciclos)
+
+	grupos, err := st.GruposDeProfesores(ctx, []string{profesorID})
+	if err != nil {
+		return reports.DatosProfesor{}, err
+	}
+	suyos := make([]domain.GrupoDetalle, 0, len(grupos))
+	for _, grupo := range grupos {
+		if pedidos[grupo.Ciclo.ID] {
+			suyos = append(suyos, grupo)
+		}
+	}
+	return reports.DatosProfesor{Profesor: profesor, Ciclos: ciclos, Grupos: suyos}, nil
+}
+
+// ciclosConClases reúne, del más antiguo al más reciente, los ciclos de unos
+// grupos con cuántos hay de cada uno.
+func ciclosConClases(grupos []domain.GrupoDetalle, hoy domain.Date) []CicloConClases {
+	porID := make(map[string]domain.Ciclo, len(grupos))
+	conteo := make(map[string]int, len(grupos))
+	for _, grupo := range grupos {
+		porID[grupo.Ciclo.ID] = grupo.Ciclo
+		conteo[grupo.Ciclo.ID]++
+	}
+	ciclos := slices.Collect(maps.Values(porID))
+	ordenarCiclos(ciclos)
+	conClases := make([]CicloConClases, 0, len(ciclos))
+	for _, ciclo := range ciclos {
+		conClases = append(conClases, CicloConClases{Ciclo: ciclo, Estado: scheduling.EstadoCiclo(ciclo, hoy), Grupos: conteo[ciclo.ID]})
+	}
+	return conClases
+}
+
+// ordenarCiclos deja los ciclos del más antiguo al más reciente; si dos
+// empiezan el mismo día, por nombre, con el orden del español.
+func ordenarCiclos(ciclos []domain.Ciclo) {
+	comparar := domain.ComparadorDeTexto()
+	slices.SortStableFunc(ciclos, func(a, b domain.Ciclo) int {
+		return cmp.Or(cmp.Compare(a.FechaInicio, b.FechaInicio), comparar(a.Nombre, b.Nombre))
+	})
 }
 
 // Crear guarda un profesor nuevo.

@@ -332,7 +332,8 @@ salvo los teléfonos.
 - Al abrir: sus datos, las horas por semana con su desglose por materia, las
   sedes y sus grupos de los ciclos que no han terminado, agrupados por ciclo;
   y su **calendario semanal coloreado por materia** (§11), con la leyenda de
-  horas por materia, un selector de ciclo y un botón **Ver en el calendario**.
+  horas por materia, un selector de ciclo y los botones **Exportar a Excel**
+  (§9.9) y **Ver en el calendario**.
 - Si tiene **colisiones sin resolver** (§7), la ficha lo dice arriba, en rojo,
   con cada choque y sus clases (§9.10).
 
@@ -404,6 +405,18 @@ El libro tiene **una hoja por sede** y una última hoja de **Profesores**:
 Los descansos no cuentan como horas de clase, igual que en el resto de la app.
 El RFC no se exporta: es un dato fiscal que no hace falta para repartir
 horarios.
+
+**El horario de un profesor** se exporta desde su ficha, con **Exportar a
+Excel**, junto a su calendario. Abre un diálogo con los ciclos en los que
+tiene grupos: los **activos** vienen marcados, y los demás (terminados o por
+empezar) se listan abajo para agregarlos. Se quitan o se ponen a voluntad,
+pero hace falta elegir por lo menos uno. El archivo se propone como
+`Classer - Horario de <profesor>.xlsx` y trae una hoja de **Resumen** (el
+profesor y, de cada ciclo, sus fechas y sus horas de clase por semana) y **una
+hoja por ciclo elegido**: una fila por clase, con `Día`, `Inicio`, `Fin`,
+`Grupo`, `Materia`, `Sede`, `Aula` (o "A distancia") y **Horas de clase**,
+ordenadas por día y por hora, con el total de la semana al pie. Las horas de
+varios ciclos no se suman entre sí: son de semanas distintas.
 
 ### 9.10 Aviso de colisiones sin resolver
 
@@ -480,9 +493,15 @@ Cómo se entiende cada filtro:
   sede. Una materia usa su propio color; profesores, sedes y materias sin color
   reciben colores de una paleta fija, distintos entre sí dentro de cada
   calendario. El rojo queda reservado para las colisiones.
-- Cada bloque muestra grupo, profesor y aula (o sede, si no tiene profesor);
-  el descanso se distingue dentro del bloque. Al pasar el puntero se ve el
-  detalle completo, y un clic abre la ficha del grupo.
+- Cada bloque muestra el grupo y el aula, y repite el profesor o la sede solo
+  cuando en la semana hay más de uno (o de una): en la ficha de un profesor no
+  se repite su nombre en cada bloque, y si da clase en varias sedes, cada
+  bloque dice en cuál es. La sede va al final, después del aula, porque en una
+  clase de una hora no cabe todo. Coloreando por profesor, su nombre es el
+  título del bloque y va siempre. El descanso se distingue dentro del bloque.
+  Al pasar el puntero aparece un aviso con el detalle completo (horario, grupo,
+  materia, profesor, sede y aula, o que es a distancia), y un clic abre la
+  ficha del grupo.
 - Las clases de una **colisión sin resolver** (§7) se pintan claramente en
   **rojo**: las dos o más que compiten por el mismo horario se reconocen de
   un vistazo. Cuando el choque cruza dos ciclos y el calendario muestra uno

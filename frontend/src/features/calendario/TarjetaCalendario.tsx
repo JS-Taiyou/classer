@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { CalendariosService, CiclosService, type FiltroCalendario } from "@/lib/api"
 import type { ColorearPor } from "@/lib/calendario"
 import { useCarga } from "@/hooks/useCarga"
@@ -12,11 +12,13 @@ interface TarjetaCalendarioProps {
   colorear: ColorearPor
   titulo: string
   descripcion: string
+  // accion va en la esquina de la tarjeta, junto al selector de ciclo.
+  accion?: ReactNode
 }
 
 // TarjetaCalendario es el calendario dentro de una ficha. Empieza con el ciclo
 // que se toma por defecto y deja cambiarlo ahí mismo.
-export function TarjetaCalendario({ filtro, colorear, titulo, descripcion }: TarjetaCalendarioProps) {
+export function TarjetaCalendario({ filtro, colorear, titulo, descripcion, accion }: TarjetaCalendarioProps) {
   const [cicloElegido, setCicloElegido] = useState("")
   const { datos: ciclos } = useCarga(() => CiclosService.Listar(), [])
   const { datos: calendario, cargando, error, recargar } = useCarga(
@@ -30,14 +32,17 @@ export function TarjetaCalendario({ filtro, colorear, titulo, descripcion }: Tar
       <CardHeader>
         <CardTitle>{titulo}</CardTitle>
         <CardDescription>{descripcion}</CardDescription>
-        {calendario ? (
-          <CardAction>
-            <SelectorDeCiclo
-              ciclos={ciclos ?? []}
-              valor={cicloElegido || calendario.ciclo.id}
-              alCambiar={setCicloElegido}
-              className="w-56"
-            />
+        {calendario || accion ? (
+          <CardAction className="flex flex-wrap items-center gap-2">
+            {accion}
+            {calendario ? (
+              <SelectorDeCiclo
+                ciclos={ciclos ?? []}
+                valor={cicloElegido || calendario.ciclo.id}
+                alCambiar={setCicloElegido}
+                className="w-56"
+              />
+            ) : null}
           </CardAction>
         ) : null}
       </CardHeader>

@@ -28,6 +28,7 @@ export type {
     AulaEntrada,
     BloqueEntrada,
     CalendarioSemanal,
+    CicloConClases,
     CicloConEstado,
     CicloEntrada,
     ConfiguracionEntrada,

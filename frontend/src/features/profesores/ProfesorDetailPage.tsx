@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowLeftIcon, CalendarDaysIcon, MailIcon, PencilIcon, PhoneIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
+import { ArrowLeftIcon, CalendarDaysIcon, FileSpreadsheetIcon, MailIcon, PencilIcon, PhoneIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
 import { Link, useNavigate, useParams } from "react-router"
 import {
   etiquetaEstado,
@@ -24,6 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toast"
 import { TarjetaCalendario } from "@/features/calendario/TarjetaCalendario"
+import { DialogoDeExportacion } from "@/features/profesores/DialogoDeExportacion"
 import { ProfesorFormDialog } from "@/features/profesores/ProfesorFormDialog"
 
 // ProfesorDetailPage es la ficha de un profesor: sus datos, sus horas por
@@ -34,6 +35,7 @@ export function ProfesorDetailPage() {
   const { datos: ficha, cargando, error, recargar, fijarDatos } = useCarga(() => ProfesoresService.Ficha(id), [id])
   const [editando, setEditando] = useState(false)
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
+  const [exportandoHorario, setExportandoHorario] = useState(false)
 
   if (error) {
     if (error.tipo === "noEncontrado") {
@@ -220,7 +222,21 @@ export function ProfesorDetailPage() {
         colorear="materia"
         titulo="Calendario"
         descripcion="Sus clases en el ciclo que elijas, coloreadas por materia. Las que se pisan con otra suya se ven en rojo."
+        accion={
+          <Button variant="outline" size="sm" onClick={() => setExportandoHorario(true)}>
+            <FileSpreadsheetIcon aria-hidden="true" />
+            Exportar a Excel
+          </Button>
+        }
       />
+
+      {exportandoHorario ? (
+        <DialogoDeExportacion
+          profesorId={profesor.id}
+          profesorNombre={`${profesor.nombres} ${profesor.apellidos}`}
+          alCerrar={() => setExportandoHorario(false)}
+        />
+      ) : null}
 
       {editando ? (
         <ProfesorFormDialog

@@ -43,6 +43,20 @@ export interface CalendarioSemanal {
 }
 
 /**
+ * CicloConClases es un ciclo en el que el profesor tiene grupos: los que se le
+ * ofrecen al exportar su horario.
+ */
+export interface CicloConClases {
+    "ciclo": domain$0.Ciclo;
+    "estado": domain$0.EstadoCiclo;
+
+    /**
+     * Grupos son los del profesor en ese ciclo.
+     */
+    "grupos": number;
+}
+
+/**
  * CicloConEstado es un ciclo con su situación respecto a la fecha de hoy.
  */
 export interface CicloConEstado {
@@ -114,7 +128,8 @@ export interface EstadoConexion {
 }
 
 /**
- * Exportacion es el resultado de exportar un ciclo a Excel.
+ * Exportacion es el resultado de exportar a Excel: un ciclo, o el horario de
+ * un profesor.
  */
 export interface Exportacion {
     /**

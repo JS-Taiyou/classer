@@ -1,6 +1,8 @@
 package reports
 
 import (
+	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -66,6 +68,13 @@ func leer(t *testing.T, datos DatosCiclo) (*excelize.File, map[string][][]string
 	if err != nil {
 		t.Fatalf("CicloExcel() error = %v", err)
 	}
+	return abrir(t, buf)
+}
+
+// abrir lee un libro ya generado: sus hojas y sus filas, tal como las leería
+// Excel.
+func abrir(t *testing.T, buf *bytes.Buffer) (*excelize.File, map[string][][]string) {
+	t.Helper()
 	f, err := excelize.OpenReader(buf)
 	if err != nil {
 		t.Fatalf("el libro generado no se puede abrir: %v", err)
@@ -79,6 +88,104 @@ func leer(t *testing.T, datos DatosCiclo) (*excelize.File, map[string][][]string
 		hojas[nombre] = filas
 	}
 	return f, hojas
+}
+
+func TestProfesorExcel(t *testing.T) {
+	ana := domain.Profesor{ID: "ana", Nombres: "Ana Elena", Apellidos: "Torres Rangel",
+		Email: "ana@example.com"}
+	actual := domain.Ciclo{ID: "c1", Nombre: "Noviembre 2026",
+		FechaInicio: domain.NuevaFecha(2026, 11, 2), FechaFin: domain.NuevaFecha(2026, 11, 30)}
+	// Un ciclo en el que el profesor no tiene clases: sale, con solo los títulos.
+	sinClases := domain.Ciclo{ID: "c2", Nombre: "Enero 2027",
+		FechaInicio: domain.NuevaFecha(2027, 1, 11), FechaFin: domain.NuevaFecha(2027, 1, 29)}
+	ingles := datosDeEjemplo().Grupos[0]
+	ingles.Ciclo = actual
+	// Dos grupos a la misma hora del mismo lunes, en sedes distintas: van por
+	// materia. El de francés es en aula, pero todavía sin aula asignada.
+	frances := domain.GrupoDetalle{
+		Grupo:   domain.Grupo{ID: "g3", SedeID: "valle", Nombre: "Francés A1 – G1"},
+		Sede:    domain.Sede{ID: "valle", Nombre: "Del Valle"},
+		Ciclo:   actual,
+		Materia: domain.Materia{ID: "m3", Nombre: "Francés A1"},
+		Bloques: []domain.BloqueHorario{{DiaSemana: 1, InicioMin: 7 * 60, DuracionMin: 90, Modalidad: domain.ModalidadAula}},
+	}
+	aleman := domain.GrupoDetalle{
+		Grupo:   domain.Grupo{ID: "g4", SedeID: "centro", Nombre: "Alemán – G1"},
+		Sede:    domain.Sede{ID: "centro", Nombre: "Centro"},
+		Ciclo:   actual,
+		Materia: domain.Materia{ID: "m4", Nombre: "Alemán"},
+		Bloques: []domain.BloqueHorario{{DiaSemana: 1, InicioMin: 7 * 60, DuracionMin: 60, Modalidad: domain.ModalidadAula}},
+	}
+
+	buf, err := ProfesorExcel(DatosProfesor{
+		Profesor: ana,
+		Ciclos:   []domain.Ciclo{actual, sinClases},
+		Grupos:   []domain.GrupoDetalle{ingles, frances, aleman},
+	})
+	if err != nil {
+		t.Fatalf("ProfesorExcel() error = %v", err)
+	}
+	f, hojas := abrir(t, buf)
+
+	t.Run("el resumen va primero y luego un ciclo por hoja", func(t *testing.T) {
+		if got := strings.Join(f.GetSheetList(), "|"); got != "Resumen|Noviembre 2026|Enero 2027" {
+			t.Errorf("hojas = %q", got)
+		}
+	})
+
+	t.Run("el resumen presenta al profesor y resume sus ciclos", func(t *testing.T) {
+		casos := map[string]string{
+			"A1": "Profesor", "B1": "Ana Elena Torres Rangel",
+			"A2": "Correo", "B2": "ana@example.com",
+			"A4": "Ciclo", "B4": "Inicia", "C4": "Termina", "D4": "Horas de clase por semana",
+			"A5": "Noviembre 2026", "B5": "2026-11-02", "C5": "2026-11-30", "D5": "9.5",
+			"A6": "Enero 2027", "B6": "2027-01-11", "C6": "2027-01-29", "D6": "0",
+		}
+		for celda, quiero := range casos {
+			got, err := f.GetCellValue("Resumen", celda)
+			if err != nil {
+				t.Fatalf("GetCellValue(Resumen!%s) error = %v", celda, err)
+			}
+			if got != quiero {
+				t.Errorf("Resumen!%s = %q, se esperaba %q", celda, got, quiero)
+			}
+		}
+	})
+
+	t.Run("las clases van por día y por hora, y a la misma hora por materia", func(t *testing.T) {
+		// El descanso no cuenta en las horas, pero sí alarga la clase: el fin
+		// es el del bloque.
+		quiero := [][]string{
+			{"Día", "Inicio", "Fin", "Grupo", "Materia", "Sede", "Aula", "Horas de clase"},
+			{"Lunes", "7:00", "8:00", "Alemán – G1", "Alemán", "Centro", "", "1"},
+			{"Lunes", "7:00", "8:30", "Francés A1 – G1", "Francés A1", "Del Valle", "", "1.5"},
+			{"Lunes", "10:00", "12:00", "Inglés – G1", "Inglés Intermedio", "Centro", "Aula 1", "2"},
+			{"Miércoles", "9:00", "12:20", "Inglés – G1", "Inglés Intermedio", "Centro", "Laboratorio", "3"},
+			{"Viernes", "15:00", "17:00", "Inglés – G1", "Inglés Intermedio", "Centro", "A distancia", "2"},
+			{"Total por semana", "", "", "", "", "", "", "9.5"},
+		}
+		if got := hojas["Noviembre 2026"]; !reflect.DeepEqual(got, quiero) {
+			t.Errorf("hoja del ciclo = %q, se esperaba %q", got, quiero)
+		}
+	})
+
+	t.Run("un ciclo sin clases se queda solo con los títulos", func(t *testing.T) {
+		if len(hojas["Enero 2027"]) != 1 {
+			t.Errorf("la hoja Enero 2027 tiene %d filas, se esperaba solo el encabezado", len(hojas["Enero 2027"]))
+		}
+	})
+}
+
+func TestNombreArchivoProfesor(t *testing.T) {
+	casos := map[string]domain.Profesor{
+		"Classer - Horario de Ana Elena Torres Rangel.xlsx": {Nombres: "Ana Elena", Apellidos: "Torres Rangel"},
+		"Classer - Horario de profesor.xlsx":                {},
+	}
+	for quiero, profesor := range casos {
+		if got := NombreArchivoProfesor(profesor); got != quiero {
+			t.Errorf("NombreArchivoProfesor(%q %q) = %q, se esperaba %q", profesor.Nombres, profesor.Apellidos, got, quiero)
+		}
+	}
 }
 
 func TestCicloExcel(t *testing.T) {

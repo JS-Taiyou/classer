@@ -25,7 +25,8 @@ type CicloConEstado struct {
 	PorDefecto bool `json:"porDefecto"`
 }
 
-// Exportacion es el resultado de exportar un ciclo a Excel.
+// Exportacion es el resultado de exportar a Excel: un ciclo, o el horario de
+// un profesor.
 type Exportacion struct {
 	// Ruta es dónde quedó el archivo en la aplicación de escritorio. Queda
 	// vacía si el usuario canceló el diálogo de guardar.
@@ -250,6 +251,6 @@ func (s *CiclosService) ExportarExcel(ctx context.Context, id string) (Exportaci
 	if err != nil {
 		return Exportacion{}, errorAPI(fmt.Errorf("no se pudo generar el archivo: %w", err))
 	}
-	resultado, err := guardarExportacion(reports.NombreArchivoCiclo(ciclo), contenido.Bytes())
+	resultado, err := guardarExportacion("Exportar ciclo a Excel", reports.NombreArchivoCiclo(ciclo), contenido.Bytes())
 	return resultado, errorAPI(err)
 }

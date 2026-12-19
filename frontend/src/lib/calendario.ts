@@ -1,6 +1,6 @@
 // El calendario semanal: qué horas abarca, cómo se acomodan las clases que se
 // pisan y con qué color y qué texto se pinta cada una. Todo es puro.
-import type { ClaseDelCalendario, Semana } from "@/lib/api"
+import { ModalidadBloque, type ClaseDelCalendario, type Semana } from "@/lib/api"
 import { finDeBloque, formatearHorario } from "@/lib/horario"
 
 // ColorearPor es el criterio con que se colorean las clases del calendario.
@@ -120,32 +120,75 @@ export function colorDeClase(clase: ClaseDelCalendario, colores: Record<string, 
   }
 }
 
-// textoDeClase son las dos líneas que lleva la clase dibujada: qué la
-// identifica según el criterio de color, y quién la da o dónde.
-export function textoDeClase(clase: ClaseDelCalendario, colorear: ColorearPor): { titulo: string; subtitulo: string } {
-  const quien = clase.profesorNombre || clase.sedeNombre
-  switch (colorear) {
-    case "materia":
-      return { titulo: clase.grupoNombre, subtitulo: quien }
-    case "profesor":
-      return { titulo: clase.profesorNombre || "Sin profesor", subtitulo: clase.materiaNombre }
-    case "sede":
-      return { titulo: clase.grupoNombre, subtitulo: clase.profesorNombre || clase.sedeNombre }
+// QueSeDistingue dice qué conviene repetir en cada tarjeta porque la semana no
+// lo da por sabido: el profesor, cuando hay más de uno (o clases sin
+// profesor); la sede, cuando hay clases en más de una. En la ficha de un
+// profesor todas las clases son suyas y en la de una sede todas son de esa
+// sede: repetirlo en cada tarjeta no aporta.
+export interface QueSeDistingue {
+  profesor: boolean
+  sede: boolean
+}
+
+// queSeDistingue calcula lo anterior para las clases de una semana.
+export function queSeDistingue(clases: readonly ClaseDelCalendario[]): QueSeDistingue {
+  return {
+    profesor: new Set(clases.map((clase) => clase.profesorId)).size > 1,
+    sede: new Set(clases.map((clase) => clase.sedeId)).size > 1,
   }
 }
 
-// detalleDeClase describe la clase para su aviso emergente. Las clases que se
-// pisen dicen que están en colisión, y las de otro ciclo, a cuál pertenecen.
-export function detalleDeClase(clase: ClaseDelCalendario, cicloNombre: string): string {
-  const partes = [formatearHorario(clase.bloque.diaSemana, clase.bloque.inicioMin, finDeBloque(clase.bloque))]
+// TextoDeClase es lo que se lee en la clase dibujada: el título, que la
+// identifica según el criterio de color, y las líneas de debajo.
+export interface TextoDeClase {
+  titulo: string
+  // lineas son quién la da, y la materia cuando el título es el profesor.
+  lineas: string[]
+  // sede va al final, después del aula: en una clase de una hora no cabe
+  // todo, y el aula importa más que la sede, que también dice la leyenda
+  // cuando se colorea por sede.
+  sede: string
+}
+
+// textoDeClase arma el texto de una clase. Coloreando por profesor, su nombre
+// es el título y va siempre.
+export function textoDeClase(clase: ClaseDelCalendario, colorear: ColorearPor, distingue: QueSeDistingue): TextoDeClase {
+  const profesor = clase.profesorNombre || "Sin profesor"
+  const sede = distingue.sede ? clase.sedeNombre : ""
+  if (colorear === "profesor") {
+    return { titulo: profesor, lineas: [clase.materiaNombre].filter(Boolean), sede }
+  }
+  return { titulo: clase.grupoNombre, lineas: distingue.profesor ? [profesor] : [], sede }
+}
+
+// DetalleDeClase es una línea del aviso de una clase: qué dice y cuánto.
+export interface DetalleDeClase {
+  etiqueta: string
+  valor: string
+}
+
+// detallesDeClase describe la clase para su aviso al pasar el puntero. Las de
+// otro ciclo dicen a cuál pertenecen; que una clase se pisa con otra se dice
+// aparte, con el aviso (ver ClaseDibujada).
+export function detallesDeClase(clase: ClaseDelCalendario, cicloNombre: string): DetalleDeClase[] {
+  const detalles: DetalleDeClase[] = [
+    {
+      etiqueta: "Horario",
+      valor: formatearHorario(clase.bloque.diaSemana, clase.bloque.inicioMin, finDeBloque(clase.bloque)),
+    },
+    { etiqueta: "Grupo", valor: clase.grupoNombre },
+    { etiqueta: "Materia", valor: clase.materiaNombre },
+    { etiqueta: "Profesor", valor: clase.profesorNombre || "Sin profesor" },
+    { etiqueta: "Sede", valor: clase.sedeNombre },
+    {
+      etiqueta: "Lugar",
+      valor: clase.bloque.modalidad === ModalidadBloque.ModalidadDistancia ? "A distancia" : clase.aulaNombre,
+    },
+  ]
   if (clase.soloPorColision && clase.cicloNombre && clase.cicloNombre !== cicloNombre) {
-    partes.push(`Ciclo ${clase.cicloNombre}`)
+    detalles.push({ etiqueta: "Ciclo", valor: clase.cicloNombre })
   }
-  partes.push(clase.grupoNombre, clase.materiaNombre, clase.profesorNombre, clase.sedeNombre, clase.aulaNombre)
-  if (clase.enColision) {
-    partes.push("Se pisa con otra clase de este profesor")
-  }
-  return partes.filter(Boolean).join(" · ")
+  return detalles.filter((detalle) => detalle.valor)
 }
 
 // rutaAlCalendario arma la dirección del calendario con los filtros dados. Los

@@ -5,17 +5,21 @@ import type { ClaseDelCalendario, Semana } from "@/lib/api"
 import {
   colorDeClase,
   coloresDe,
-  detalleDeClase,
+  detallesDeClase,
   leyendaDe,
+  queSeDistingue,
   repartir,
   rangoDeHoras,
   textoDeClase,
   tramoDeClase,
   type ColorearPor,
+  type DetalleDeClase,
+  type QueSeDistingue,
 } from "@/lib/calendario"
 import { DIAS, nombreDia, nombreDiaCorto } from "@/lib/horario"
 import { formatearHora } from "@/lib/texto"
 import { LeyendaDelCalendario } from "@/components/calendario/LeyendaDelCalendario"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "cn"
 
 const PX_POR_HORA = 48
@@ -40,6 +44,9 @@ interface CalendarioSemanalProps {
 export function CalendarioSemanal({ semana, colorear, cicloNombre = "", altoMaximo, className }: CalendarioSemanalProps) {
   const clases = semana.clases ?? []
   const colores = coloresDe(semana, colorear)
+  // En la ficha de un profesor no hace falta repetir su nombre en cada
+  // tarjeta, ni la sede si todas las clases son de la misma.
+  const distingue = queSeDistingue(clases)
   const { desde, hasta } = rangoDeHoras(clases.map(tramoDeClase))
   const alto = ((hasta - desde) / 60) * PX_POR_HORA
   const cada = hasta - desde > 16 * 60 ? 120 : 60
@@ -120,6 +127,7 @@ export function CalendarioSemanal({ semana, colorear, cicloNombre = "", altoMaxi
                     colorear={colorear}
                     colores={colores}
                     cicloNombre={cicloNombre}
+                    distingue={distingue}
                     desde={desde}
                     posicion={posicion}
                   />
@@ -138,16 +146,19 @@ interface ClaseDibujadaProps {
   colorear: ColorearPor
   colores: Record<string, string>
   cicloNombre: string
+  distingue: QueSeDistingue
   desde: number
   posicion: { izquierda: number; ancho: number }
 }
 
 // ClaseDibujada es una clase en el calendario. En colisión se pinta de rojo
-// sólido; la de otro ciclo con que se pisa, en rojo con borde punteado.
-function ClaseDibujada({ clase, colorear, colores, cicloNombre, desde, posicion }: ClaseDibujadaProps) {
+// sólido; la de otro ciclo con que se pisa, en rojo con borde punteado. Al
+// pasar el puntero, un aviso da el detalle que no cabe en la tarjeta.
+function ClaseDibujada({ clase, colorear, colores, cicloNombre, distingue, desde, posicion }: ClaseDibujadaProps) {
   const { inicio, fin } = tramoDeClase(clase)
-  const { titulo, subtitulo } = textoDeClase(clase, colorear)
-  const detalle = detalleDeClase(clase, cicloNombre)
+  const { titulo, lineas, sede } = textoDeClase(clase, colorear, distingue)
+  const detalles = detallesDeClase(clase, cicloNombre)
+  const detalle = detalles.map(({ valor }) => valor).join(" · ")
   const alto = ((fin - inicio) / 60) * PX_POR_HORA - 2
   const estilo: CSSProperties = {
     top: ((inicio - desde) / 60) * PX_POR_HORA + 1,
@@ -160,48 +171,83 @@ function ClaseDibujada({ clase, colorear, colores, cicloNombre, desde, posicion 
     estilo.backgroundColor = `color-mix(in srgb, ${color} 28%, var(--background))`
     estilo.borderLeftColor = color
   }
+  // Lo que va debajo del título se atenúa, o se aclara si el fondo es el rojo
+  // de la colisión.
+  const textoSecundario = cn(
+    "relative block truncate",
+    !clase.enColision && "text-muted-foreground",
+    clase.enColision && !clase.soloPorColision && "text-white/85",
+    clase.soloPorColision && "text-destructive/85 dark:text-red-200/85",
+  )
 
   return (
-    <Link
-      to={`/grupos/${clase.grupoId}`}
-      aria-label={detalle}
-      title={detalle}
-      className={cn(
-        "absolute block overflow-hidden rounded-md border px-1 py-0.5 text-left text-[11px] leading-tight outline-none transition-[filter] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-110",
-        clase.enColision && "z-10",
-        !clase.enColision && "border-l-4 border-black/10 dark:border-white/10",
-        clase.enColision && !clase.soloPorColision && "border-destructive bg-destructive font-medium text-white",
-        clase.soloPorColision &&
-          "border-dashed border-destructive bg-destructive/15 font-medium text-destructive dark:bg-destructive/25 dark:text-red-200",
-      )}
-      style={estilo}
-    >
-      <span className="relative line-clamp-2">
-        {clase.enColision ? <TriangleAlertIcon aria-hidden="true" className="mr-0.5 inline-block size-3 align-[-2px]" /> : null}
-        {titulo}
-      </span>
-      <span
-        className={cn(
-          "relative block truncate",
-          !clase.enColision && "text-muted-foreground",
-          clase.enColision && !clase.soloPorColision && "text-white/85",
-          clase.soloPorColision && "text-destructive/85 dark:text-red-200/85",
-        )}
+    <Tooltip delay={150}>
+      <TooltipTrigger
+        render={
+          <Link
+            to={`/grupos/${clase.grupoId}`}
+            aria-label={detalle}
+            className={cn(
+              "absolute block overflow-hidden rounded-md border px-1 py-0.5 text-left text-[11px] leading-tight outline-none transition-[filter] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-110",
+              clase.enColision && "z-10",
+              !clase.enColision && "border-l-4 border-black/10 dark:border-white/10",
+              clase.enColision && !clase.soloPorColision && "border-destructive bg-destructive font-medium text-white",
+              clase.soloPorColision &&
+                "border-dashed border-destructive bg-destructive/15 font-medium text-destructive dark:bg-destructive/25 dark:text-red-200",
+            )}
+            style={estilo}
+          />
+        }
       >
-        {subtitulo}
-      </span>
-      {clase.aulaNombre ? <span className="relative block truncate opacity-80">{clase.aulaNombre}</span> : null}
-      {clase.bloque.descansoMin > 0 ? (
-        // El descanso es una franja dentro de la clase.
-        <span
-          aria-hidden="true"
-          className={cn("absolute inset-x-0", !clase.enColision ? "bg-foreground/15" : "bg-white/30")}
-          style={{
-            top: `${(clase.bloque.descansoEnMin / (fin - inicio)) * 100}%`,
-            height: `${(clase.bloque.descansoMin / (fin - inicio)) * 100}%`,
-          }}
-        />
+        <span className="relative line-clamp-2">
+          {clase.enColision ? <TriangleAlertIcon aria-hidden="true" className="mr-0.5 inline-block size-3 align-[-2px]" /> : null}
+          {titulo}
+        </span>
+        {lineas.map((linea, i) => (
+          <span key={i} className={textoSecundario}>
+            {linea}
+          </span>
+        ))}
+        {clase.aulaNombre ? <span className="relative block truncate opacity-80">{clase.aulaNombre}</span> : null}
+        {sede ? <span className={textoSecundario}>{sede}</span> : null}
+        {clase.bloque.descansoMin > 0 ? (
+          // El descanso es una franja dentro de la clase.
+          <span
+            aria-hidden="true"
+            className={cn("absolute inset-x-0", !clase.enColision ? "bg-foreground/15" : "bg-white/30")}
+            style={{
+              top: `${(clase.bloque.descansoEnMin / (fin - inicio)) * 100}%`,
+              height: `${(clase.bloque.descansoMin / (fin - inicio)) * 100}%`,
+            }}
+          />
+        ) : null}
+      </TooltipTrigger>
+      <TooltipContent side="top" className="flex-col items-start gap-1.5 text-left">
+        <AvisoDeClase detalles={detalles} enColision={clase.enColision} />
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+// AvisoDeClase es lo que se lee al pasar el puntero por una clase: sus datos,
+// una línea por cada uno, y el aviso si se pisa con otra.
+function AvisoDeClase({ detalles, enColision }: { detalles: DetalleDeClase[]; enColision: boolean }) {
+  return (
+    <>
+      <dl className="flex w-full flex-col gap-0.5">
+        {detalles.map(({ etiqueta, valor }) => (
+          <div key={etiqueta} className="flex gap-2">
+            <dt className="shrink-0 opacity-70">{etiqueta}</dt>
+            <dd className="min-w-0 font-medium break-words">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {enColision ? (
+        <p className="flex w-full items-start gap-1.5 font-medium">
+          <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          Se pisa con otra clase de este profesor
+        </p>
       ) : null}
-    </Link>
+    </>
   )
 }

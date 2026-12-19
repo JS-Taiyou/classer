@@ -26,6 +26,14 @@ export function Actualizar(id: string, entrada: $models.ProfesorEntrada): $Cance
 }
 
 /**
+ * CiclosDelProfesor son los ciclos en los que el profesor tiene grupos, con su
+ * situación respecto a hoy, del más antiguo al más reciente.
+ */
+export function CiclosDelProfesor(id: string): $CancellablePromise<$models.CicloConClases[] | null> {
+    return $Call.ByID(131317569, id);
+}
+
+/**
  * Crear guarda un profesor nuevo.
  */
 export function Crear(entrada: $models.ProfesorEntrada): $CancellablePromise<domain$0.Profesor> {
@@ -45,6 +53,14 @@ export function Dependencias(id: string): $CancellablePromise<{ [_ in string]?: 
  */
 export function Eliminar(id: string): $CancellablePromise<void> {
     return $Call.ByID(3904876156, id);
+}
+
+/**
+ * ExportarExcel genera el libro del horario del profesor en los ciclos que se
+ * pidan, por lo menos uno (ver reports.ProfesorExcel).
+ */
+export function ExportarExcel(id: string, ciclosIDs: string[] | null): $CancellablePromise<$models.Exportacion> {
+    return $Call.ByID(1052787953, id, ciclosIDs);
 }
 
 /**

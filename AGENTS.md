@@ -319,6 +319,17 @@ El editor y la vista previa son reutilizables y viven en
   no pasa el filtro) va en rojo punteado y dice su ciclo. No uses rojo para
   otra cosa en el calendario, y no pintes de rojo una clase por tu cuenta: la
   marca la pone el backend.
+- **En cada tarjeta, solo lo que distingue.** `queSeDistingue`
+  (`src/lib/calendario.ts`) mira la semana: el profesor se repite en las
+  tarjetas si hay más de uno (o clases sin profesor), y la sede si hay clases
+  en más de una. En la ficha de un profesor no se repite su nombre, y si da
+  clase en varias sedes cada tarjeta dice cuál. La sede va al final, después
+  del aula: en una clase de una hora no cabe todo. Coloreando por profesor, su
+  nombre es el título y va siempre.
+- **Sin `title` nativo.** El detalle de una clase va en un `Tooltip`
+  (`AvisoDeClase` dentro de `CalendarioSemanal.tsx`, con `detallesDeClase`).
+  El `aria-label` del enlace trae lo mismo en una línea. La vista previa del
+  editor usa el mismo aviso.
 - **Los filtros viajan en la dirección**:
   `#/calendario?ciclo=…&sede=…&materia=…&profesor=…&grupos=id1,id2`. Para
   llegar al calendario desde otra página usa `rutaAlCalendario(filtro)` y no
@@ -476,9 +487,18 @@ En producción la base está en Neon, en la nube.
 - El contenido se genera en `internal/reports`, que es puro: recibe los datos
   consultados y devuelve bytes. Tiene test que **reabre el archivo** y lee lo
   que escribiría Excel.
-- El servicio llama `guardarExportacion(nombre, bytes)`. En el escritorio abre
-  el diálogo del sistema y escribe el archivo; en modo servidor devuelve el
-  contenido en base64 y el navegador lo descarga (`src/lib/archivos.ts`).
+- El servicio llama `guardarExportacion(titulo, nombre, bytes)`. En el
+  escritorio abre el diálogo del sistema y escribe el archivo; en modo
+  servidor devuelve el contenido en base64 y el navegador lo descarga
+  (`src/lib/archivos.ts`).
+- Hay dos libros. `CicloExcel`: una hoja por sede y una de profesores.
+  `ProfesorExcel`: una hoja de resumen y una por ciclo, con las clases del
+  profesor por día y por hora. El cierre de cada hoja de lista (total,
+  encabezado, anchos y paneles) lo comparten mediante `remateDeHoja`.
+- El del profesor se pide desde su ficha (`features/profesores/
+  DialogoDeExportacion.tsx`): `ProfesoresService.CiclosDelProfesor` da los
+  ciclos en los que tiene grupos, con su estado, y `ExportarExcel(id,
+  ciclosIDs)` exige por lo menos uno. Los activos vienen marcados.
 - Un `Uint8Array` para `new Blob` debe ser `Uint8Array<ArrayBuffer>` o TypeScript
   lo rechaza: crea el búfer con `new ArrayBuffer(n)`.
 

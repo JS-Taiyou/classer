@@ -10,15 +10,15 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-// guardarExportacion pide al usuario dónde guardar el archivo y lo escribe
-// ahí. Devuelve la ruta vacía si cancela.
-func guardarExportacion(nombre string, contenido []byte) (Exportacion, error) {
+// guardarExportacion pide al usuario dónde guardar el archivo, con el título
+// dado en el diálogo, y lo escribe ahí. Devuelve la ruta vacía si cancela.
+func guardarExportacion(titulo, nombre string, contenido []byte) (Exportacion, error) {
 	app := application.Get()
 	if app == nil {
 		return Exportacion{}, fmt.Errorf("la aplicación no está arrancada: no se puede guardar el archivo")
 	}
 	ruta, err := app.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
-		Title:                "Exportar ciclo a Excel",
+		Title:                titulo,
 		Filename:             nombre,
 		Filters:              []application.FileFilter{{DisplayName: "Libro de Excel", Pattern: "*.xlsx"}},
 		CanCreateDirectories: true,
