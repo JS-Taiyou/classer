@@ -382,6 +382,8 @@ export function GrupoFormPage() {
                 conflictos={revision?.conflictos ?? []}
                 color={materia?.color ?? ""}
                 nombreDelGrupo={nombre.trim()}
+                // Solo cuando ya llegó una revisión: antes, aún no se sabe.
+                sinOtrasClases={profesorId !== "" && revisado !== null && (revisado.semana?.length ?? 0) === 0}
               />
             </CardContent>
           </Card>

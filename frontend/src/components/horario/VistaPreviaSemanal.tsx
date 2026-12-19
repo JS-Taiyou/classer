@@ -27,13 +27,16 @@ interface VistaPreviaSemanalProps {
   color: string
   // nombreDelGrupo es el que aparece en las clases candidatas.
   nombreDelGrupo: string
+  // sinOtrasClases dice si el grupo ya tiene profesor y, aun así, la revisión
+  // no trajo clases suyas con que comparar: se explica abajo.
+  sinOtrasClases: boolean
 }
 
 // VistaPreviaSemanal dibuja la semana: las clases que el profesor ya tiene y,
 // encima, las del grupo que se está capturando. Las que chocan se pintan en
 // rojo. Es una vista fija, más simple que el calendario de §11 del spec; en
 // cambio, comparte con él cómo se acomodan las clases que se pisan.
-export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreDelGrupo }: VistaPreviaSemanalProps) {
+export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreDelGrupo, sinOtrasClases }: VistaPreviaSemanalProps) {
   const candidatas: Caja[] = clasesDe(horario).map(({ dia, tramo, indice }) => {
     const choca = conflictos.some((conflicto) => conflicto.indiceBloque === indice)
     const descanso = tramo.descanso > 0 ? { inicio: tramo.inicio + tramo.descansoEn, fin: tramo.inicio + tramo.descansoEn + tramo.descanso } : undefined
@@ -166,7 +169,9 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
           </div>
         </div>
       </div>
-      {semana.length === 0 ? <p className="text-xs text-muted-foreground">Sin profesor asignado: no hay clases con las que comparar.</p> : null}
+      {sinOtrasClases ? (
+        <p className="text-xs text-muted-foreground">El profesor no tiene otras clases en los ciclos que se solapan.</p>
+      ) : null}
     </div>
   )
 }
