@@ -2,11 +2,10 @@
 
 Aplicación de escritorio que asiste en la asignación de horarios de profesores.
 
-- **Estado:** andamiaje construido; Sedes y Aulas funcionales; configuración
-  global, consulta de ciclos y exporte a Excel; datos de demostración;
-  Profesores, Materias y Ciclos con alta, edición, búsqueda y borrado; abrir y
-  editar grupos con el editor de horario, la revisión en vivo y la lista de
-  grupos; colisiones sin resolver, con su aviso en todas las vistas generales.
+- **Estado:** los cuatro hitos del plan hechos (ver §12), más las colisiones
+  sin resolver, el exporte del horario de cada profesor y los instaladores de
+  Windows (§14). Desarrollada y probada en Windows; sin verificar en macOS ni
+  en Linux.
 - **Última actualización:** 2026-12-18.
 
 Este documento es la fuente de verdad de *qué* debe hacer Classer. *Cómo* está

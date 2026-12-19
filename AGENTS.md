@@ -4,6 +4,9 @@ Guía para trabajar en Classer, para personas y para agentes. La especificación
 funcional completa está en [`docs/SPEC.md`](docs/SPEC.md); este archivo explica
 cómo está construido el proyecto y qué reglas respetar al cambiarlo.
 
+El README está en español (`README.md`) y en inglés (`README.en.md`), con las
+capturas en `docs/img/`: lo que cambie en uno va en los dos.
+
 ## Qué es
 
 Classer es una app de escritorio (Wails v3) que asiste en la asignación de

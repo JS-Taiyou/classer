@@ -1,61 +1,119 @@
 # Classer
 
-Aplicación de escritorio que asiste en la asignación de horarios de profesores
-de una institución con varias sedes. Está en construcción: la especificación
-completa está en [`docs/SPEC.md`](docs/SPEC.md), con el plan por hitos.
+**Asignación de horarios de profesores para una institución con varias sedes.**
+Aplicación de escritorio que evita que un profesor quede en dos lugares a la
+misma hora: mientras capturas el horario de un grupo, revisa en vivo sus choques
+con las clases que ya tiene, con las aulas ocupadas y con su máximo de horas.
 
-- **Especificación completa:** [`docs/SPEC.md`](docs/SPEC.md)
-- **Guía para trabajar en el proyecto (humanos y agentes):** [`AGENTS.md`](AGENTS.md)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![Wails](https://img.shields.io/badge/Wails-v3-DF0000?logo=wails&logoColor=white)](https://v3.wails.io)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
-## Qué hace hoy
+**Español** · [English](README.en.md)
 
-- **Sedes y aulas:** alta, edición, búsqueda y borrado.
-- **Profesores:** nombres, apellidos, RFC, correo y varios teléfonos. Cada uno
-  muestra sus horas de clase por semana y las sedes donde imparte; su ficha
-  desglosa las horas por materia y lista sus grupos por ciclo.
-- **Materias:** con código, descripción y color; su ficha lista los grupos de
-  cada sede, ciclo por ciclo.
-- **Ciclos:** globales, con su estado (programado, activo o finalizado). Al
-  crear uno se propone la fecha de fin a partir del inicio y la duración.
-- **Grupos y horario:** se abren desde la ficha de una sede, con materia,
-  profesor, ciclo y un editor de horario semanal (periodicidad, duración,
-  descanso y aula por día). Mientras se captura, Classer avisa en vivo de los
-  choques con las clases del profesor, de las aulas ocupadas y de las clases en
-  sedes distintas muy seguidas, y muestra una vista previa de la semana. Un
-  choque o pasarse del máximo de horas impide guardar.
-- **Colisiones sin resolver:** cambiar las fechas de un ciclo se bloquea si
-  deja clases del mismo profesor pisándose. Si sabes que lo arreglarás
-  después, lo aceptas con un check y Classer te lo recuerda con un aviso en
-  todos los listados, con el listado de profesores afectados y sus clases en
-  rojo en la ficha de cada uno y en el calendario.
-- **Calendario semanal:** lunes a domingo, de un ciclo, coloreado por materia,
-  profesor o sede, con la leyenda de horas de cada uno. Se acota por sede,
-  materia y profesor, se llega a él desde las fichas de profesor, sede, materia
-  y grupo, y las clases que se pisan se ven en rojo, cada una al lado de la
-  clase con que compite.
-- **Exporte a Excel** de cada ciclo: una hoja por sede con sus grupos y una con
-  todos los profesores y sus horas.
-- **Ajustes globales:** duración de ciclo por defecto, máximo de horas por
-  profesor por semana y margen entre sedes.
+![Calendario semanal de Classer, con las clases de un ciclo coloreadas por materia](docs/img/calendario.png)
 
-- **Búsqueda avanzada:** por profesores, sedes, materias, grupos o aulas,
-  combinando sede, materia, profesor, ciclo, día, aula, modalidad, hora de
-  inicio y horas por semana. Los grupos encontrados se ven en el calendario.
+## El problema
 
-Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap de
-[`docs/SPEC.md`](docs/SPEC.md).
+Abrir los grupos de un periodo significa casar materias, profesores, aulas y
+ciclos en varias sedes. Con decenas de grupos, una sola clase mal puesta deja a
+un profesor con dos grupos a la misma hora, y el error suele verse cuando el
+horario ya se repartió.
 
-## Stack
+Classer reúne ese catálogo en un solo lugar y avisa del choque **mientras
+ocurre**, con la regla exacta que lo provoca. Además guarda el historial: los
+grupos pertenecen a ciclos, y los ciclos pasados se conservan.
+
+## Qué hace
+
+- **Catálogo.** Sedes con sus aulas, profesores, materias y ciclos, con alta,
+  edición, búsqueda y borrado. Un borrado que dejaría datos colgados se bloquea
+  y explica qué lo impide.
+- **Grupos y horario.** Un grupo tiene materia, profesor, ciclo y un horario
+  semanal: periodicidad, duración, descanso y aula (o clase a distancia), día
+  por día. El nombre se sugiere a partir de la materia.
+- **Revisión en vivo.** Al capturar, Classer marca en rojo lo que impide
+  guardar —un choque con otra clase del profesor, pasarse del máximo de
+  horas— y en ámbar lo que solo avisa: un aula ocupada o dos clases en sedes
+  distintas muy seguidas. El aviso aparece junto a la clase que lo provoca.
+- **Colisiones sin resolver.** Cambiar las fechas de un ciclo se bloquea si
+  deja clases pisándose. Si sabes que lo arreglarás después, lo aceptas y
+  Classer te lo recuerda hasta que lo hagas.
+- **Calendario semanal.** Lunes a domingo, coloreado por materia, profesor o
+  sede, con filtros por ciclo, sede, materia y profesor. Las clases que se
+  pisan se pintan en rojo, cada una al lado de la que compite.
+- **Ficha del profesor.** Sus horas por semana, sus sedes, sus grupos por ciclo
+  y su calendario.
+- **Búsqueda avanzada.** Combina sede, materia, profesor, ciclo, día, aula,
+  modalidad, hora de inicio y horas por semana, y lleva los resultados al
+  calendario.
+- **Exportar a Excel.** Un ciclo completo —una hoja por sede y una de
+  profesores— o el horario de un profesor, eligiendo los ciclos.
+
+## Capturas
+
+| Ficha del profesor | Búsqueda avanzada |
+|---|---|
+| ![Ficha de una profesora: horas por semana, sedes, grupos por ciclo y su calendario](docs/img/profesor.png) | ![Búsqueda avanzada, con los filtros combinables y la tabla de resultados](docs/img/busqueda.png) |
+
+El editor de horario, con la vista previa de la semana y la revisión en vivo:
+
+![Editor de horario de un grupo, con la vista previa de la semana y la revisión del horario](docs/img/horario.png)
+
+## Cómo está hecho
 
 | Capa | Tecnología |
 |---|---|
-| Escritorio | Wails v3.1.0 (Go 1.27) |
+| Escritorio | [Wails](https://v3.wails.io) v3.1: Go y la WebView nativa del sistema |
 | Interfaz | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
-| Componentes | shadcn/ui con base `ui-sdk` (Vercel UI SDK) |
-| Backend | Go: GORM, migraciones con gormigrate |
+| Componentes | shadcn/ui con base `ui-sdk` |
+| Backend | Go 1.27, GORM, migraciones con gormigrate |
 | Base de datos | PostgreSQL (código portable a SQLite) |
+| Reportes | [excelize](https://github.com/qax-os/excelize) |
 
-## Requisitos
+```mermaid
+flowchart LR
+    UI["Interfaz<br/>React + TypeScript"] -- bindings generados --> S["Servicios<br/>*_service.go"]
+    S --> SCH["scheduling<br/>lógica pura de horarios"]
+    S --> DOM["domain<br/>modelos y reglas"]
+    S --> ST["store<br/>GORM + migraciones"]
+    S --> REP["reports<br/>Excel"]
+    ST --> PG[(PostgreSQL)]
+```
+
+El backend resuelve y la interfaz solo acomoda: los colores, los choques y las
+horas de la leyenda de un calendario salen ya calculados de Go; en TypeScript
+solo hay geometría y texto, en funciones puras.
+
+### Detalles de ingeniería
+
+- **Núcleo de horarios puro.** `internal/scheduling` no toca la base ni la
+  interfaz: solapes con descanso, conflictos entre ciclos que se solapan,
+  máximo de horas y colisiones guardadas, cubiertos con tests de tabla.
+- **Dos revisiones, y la que manda es la del servidor.** La revisión en vivo
+  espera 250 ms entre cambios y descarta lo que llega tarde; al guardar, el
+  backend **repite la revisión dentro de la transacción**, así que la interfaz
+  nunca da por bueno lo que vio.
+- **Errores con detalle.** Un error tipado viaja con sus errores por campo, con
+  lo que impide borrar o con la revisión que lo causó, y la interfaz lo
+  explica en el sitio.
+- **Borrados a prueba de carrera.** Entre el conteo de dependencias y el
+  borrado puede aparecer una fila nueva: la clave foránea lo impide y el error
+  vuelve a explicar qué usa el elemento.
+- **Capa de datos portable.** Sin SQL de un solo dialecto, para poder sumar
+  SQLite después, y listas ordenadas con las reglas del español.
+- **Un solo calendario.** La ficha del profesor, las de sede y materia, la
+  lista de grupos y la búsqueda reutilizan el mismo componente.
+- **Calidad automatizada.** Tests de integración contra una base de pruebas
+  desechable, `go vet`, `staticcheck`, `modernize`, `go fix` y `tsc`, todos
+  limpios antes de cada entrega.
+
+## Empezar
+
+### Requisitos
 
 - Go 1.27 o superior
 - Node.js 20.18 o superior y npm
@@ -63,7 +121,7 @@ Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap d
 - En macOS, las Command Line Tools de Xcode
 - La CLI de Wails v3: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
 
-## Primer arranque
+### Primer arranque
 
 1. Instala las dependencias del frontend:
 
@@ -87,10 +145,9 @@ Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap d
    Puedes probarla antes de guardarla. Al guardar, la aplicación crea el
    esquema por sí sola y recuerda la conexión en un archivo local fuera del
    repositorio (`%APPDATA%\classer\config.json` en Windows o
-   `~/Library/Application Support/classer/config.json` en macOS).
-
-   En lugar de la pantalla también vale la variable de entorno `CLASSER_DB_DSN`,
-   que tiene prioridad sobre el archivo.
+   `~/Library/Application Support/classer/config.json` en macOS). También vale
+   la variable de entorno `CLASSER_DB_DSN`, que tiene prioridad sobre el
+   archivo.
 
 3. Para verla con datos, carga la institución de demostración:
 
@@ -98,33 +155,17 @@ Están construidos los cuatro hitos del plan. Lo que sigue está en el roadmap d
    go run ./cmd/seed
    ```
 
-   Son datos inventados, con las fechas relativas a hoy: siempre hay un ciclo
-   activo, uno por empezar y uno terminado. No sobrescribe una base con datos;
-   para sustituirlos, añade `-reemplazar`.
+   Son datos inventados —tres sedes, veinte grupos y sus horarios— con las
+   fechas relativas a hoy: siempre hay un ciclo activo, uno por empezar y uno
+   terminado. No sobrescribe una base con datos; para sustituirlos, añade
+   `-reemplazar`.
 
-4. Para generar el ejecutable:
-
-   ```sh
-   wails3 task build
-   ```
-
-5. Para generar el instalador de Windows (necesita [NSIS](https://nsis.sourceforge.io) en el PATH):
-
-   ```sh
-   wails3 task package
-   ```
-
-   Queda en `bin/classer-amd64-installer.exe`; instala Classer entre los
-   programas, con atajos y desinstalador. En macOS y en Linux se compila en
-   cada sistema; los comandos están en «Despliegue» de `docs/SPEC.md`.
-
-## Comandos habituales
+### Comandos habituales
 
 | Qué | Comando |
 |---|---|
 | Desarrollo con recarga | `wails3 task dev` |
 | Compilar | `wails3 task build` |
-| Instalador de Windows | `wails3 task package` → `bin/classer-amd64-installer.exe` |
 | Datos de demostración | `go run ./cmd/seed` |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
 | Revisión estática de Go | `go vet . ./cmd/... ./internal/...` |
@@ -137,18 +178,60 @@ en `database.dsnPruebas` del archivo de configuración local. Debe ser una base
 desechable cuyo nombre termine en `test`, porque los tests borran su contenido.
 Sin ella, esos tests se omiten.
 
+### Instaladores
+
+En Windows, con [NSIS](https://nsis.sourceforge.io) en el PATH:
+
+```sh
+wails3 task package
+```
+
+Queda en `bin/classer-amd64-installer.exe`: instala Classer entre los
+programas, con atajos y desinstalador. Con `INSTALL_SCOPE=user` se genera uno
+que no pide permiso de administrador. En macOS y en Linux cada instalador se
+compila en su propio sistema; los comandos están en «Despliegue» de
+[`docs/SPEC.md`](docs/SPEC.md).
+
+## Estado
+
+El plan de la especificación está completo: cimientos; profesores, materias y
+ciclos; grupos con su editor de horario; calendarios; y búsqueda avanzada. A
+eso se sumaron las colisiones sin resolver y la exportación del horario de
+cada profesor.
+
+Está **desarrollada y probada en Windows 11**. Los instaladores de macOS y de
+Linux están preparados, pero sin verificar.
+
+Lo que sigue está en el [roadmap](docs/SPEC.md#13-roadmap-posterior): clonar los
+grupos de un ciclo al siguiente, plantillas de horario por materia, varios
+profesores por grupo, feriados y sugerencias automáticas de horario.
+
 ## Estructura
 
-- `internal/domain`: modelos y tipos del dominio (español).
-- `internal/scheduling`: lógica pura de horarios, solapes, ciclos, máximo de horas.
-- `internal/store`: acceso a datos y migraciones.
-- `internal/reports`: archivos exportados (el Excel de un ciclo).
-- `internal/seed`: datos de demostración; `cmd/seed` es el comando que los carga.
-- `internal/config`: configuración local.
-- `*_service.go`, `conexion.go`, `main.go`: servicios expuestos a la interfaz.
-- `frontend/src/features`: una carpeta por área funcional.
-- `frontend/bindings`: generado por Wails; no se edita a mano.
-- `.agents/skills`: skills para agentes (`shadcn` y `ui-sdk`).
+```
+.
+├── main.go, *_service.go    Servicios que la interfaz llama a través de los bindings
+├── internal/
+│   ├── domain/              Modelos y tipos del dominio
+│   ├── scheduling/          Lógica pura de horarios: solapes, ciclos, conflictos
+│   ├── store/               Acceso a datos y migraciones
+│   ├── reports/             Archivos de Excel
+│   ├── seed/                Datos de demostración (el comando está en cmd/seed)
+│   └── config/              Configuración local
+├── frontend/
+│   ├── src/features/        Una carpeta por área funcional
+│   ├── src/components/      Calendario, editor de horario y controles compartidos
+│   ├── src/lib/             Lógica de la interfaz, en funciones puras
+│   └── bindings/            Generados por Wails; no se editan a mano
+└── docs/                    Especificación y capturas
+```
+
+## Documentación
+
+- [`docs/SPEC.md`](docs/SPEC.md): especificación funcional completa, con las
+  reglas de horarios y el plan por hitos.
+- [`AGENTS.md`](AGENTS.md): cómo está construido, los comandos y las reglas
+  para cambiarlo.
 
 ## Licencia
 
