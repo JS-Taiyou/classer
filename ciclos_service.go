@@ -66,6 +66,18 @@ func (s *CiclosService) Listar(ctx context.Context) ([]CicloConEstado, error) {
 	return resultado, nil
 }
 
+// Obtener devuelve un ciclo por su identificador.
+func (s *CiclosService) Obtener(ctx context.Context, id string) (domain.Ciclo, error) {
+	st, err := s.conexion.tiendaOError()
+	if err != nil {
+		return domain.Ciclo{}, err
+	}
+	ctx, cancel := contextoDeLlamada(ctx)
+	defer cancel()
+	ciclo, err := st.ObtenerCiclo(ctx, id)
+	return ciclo, errorAPI(err)
+}
+
 // CicloEntrada son los campos editables de un ciclo. Las fechas van como AAAA-MM-DD.
 type CicloEntrada struct {
 	Nombre      string `json:"nombre"`

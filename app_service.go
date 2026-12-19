@@ -108,6 +108,25 @@ func probar(ctx context.Context, dsn string) (string, error) {
 	return version, nil
 }
 
+// VaciarDatos borra todos los datos de la base y devuelve cuántas filas quitó
+// de cada tabla. Exige la palabra de confirmación, igual que cmd/vaciar.
+func (a *AppService) VaciarDatos(ctx context.Context, confirmacion string) (map[string]int64, error) {
+	if strings.TrimSpace(confirmacion) != store.ConfirmacionDeVaciar {
+		return nil, &ErrorAPI{
+			Tipo:    tipoValidacion,
+			Mensaje: "Para vaciar la base envía {\"confirmacion\": \"" + store.ConfirmacionDeVaciar + "\"}.",
+		}
+	}
+	st, err := a.conexion.tiendaOError()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := contextoDeLlamada(ctx)
+	defer cancel()
+	borrado, err := st.Vaciar(ctx)
+	return borrado, errorAPI(err)
+}
+
 // GuardarConexion guarda la cadena de conexión, se conecta con ella, prepara el
 // esquema y la deja como activa.
 func (a *AppService) GuardarConexion(ctx context.Context, dsn string) (EstadoConexion, error) {

@@ -41,6 +41,14 @@ tema_barra_*.go          Cambio en caliente de la barra de título nativa, que
 exportar_*.go            Cómo se guarda un archivo exportado, según el modo de
                          compilación: diálogo nativo (escritorio) o descarga
                          del navegador (servidor).
+modo_*.go                Si esta compilación es el modo servidor (true) o la
+                         de escritorio (false).
+api.go                   La API local en JSON: cómo se monta sobre el servidor
+                         de archivos, que solo acepte la propia máquina, cómo
+                         se lee el cuerpo y cómo se escriben las respuestas y
+                         los errores.
+api_rutas.go             La tabla de operaciones de la API: de ella salen a la
+                         vez las rutas y el índice de GET /api/v1.
 internal/
   domain/                Modelos (tablas), tipos de valor y validación de campos.
   scheduling/            Lógica pura de horarios: tramos, solapes, conflictos,
@@ -83,13 +91,16 @@ frontend/
                          la copia para pintar sin esperar.
   src/hooks/             Hooks compartidos.
 docs/SPEC.md             Especificación funcional y plan por hitos.
+docs/API.md              Referencia de la API local, con recetas de curl y el
+                         detalle de los campos.
 build/                   Empaquetado de Wails. Los assets (iconos, Info.plist,
                          wails_tools.nsh, info.json, manifiesto) son generados: no
                          editar a mano; cambiar build/config.yml y correr
                          `wails3 task common:update:build-assets`. Sí se editan el
                          script del instalador (`windows/nsis/project.nsi`), los
                          Taskfile y `linux/nfpm/nfpm.yaml`. Ver «Instaladores».
-.agents/skills/          Skills para agentes: `shadcn` y `ui-sdk`.
+.agents/skills/          Skills para agentes: `shadcn` y `ui-sdk`, y
+                         `classer-api`, para operar Classer por su API.
 ```
 
 ## Comandos
@@ -99,7 +110,7 @@ build/                   Empaquetado de Wails. Los assets (iconos, Info.plist,
 | Desarrollo con recarga | `wails3 task dev` |
 | Compilar el ejecutable | `wails3 task build` → `bin/classer.exe` |
 | Instalador de Windows | `wails3 task package` → `bin/classer-amd64-installer.exe` |
-| Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080> |
+| Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080>. Ahí está también la API local, en <http://localhost:8080/api/v1> |
 | Cargar datos de demostración | `go run ./cmd/seed` (con `-reemplazar` si la base ya tiene datos) |
 | Vaciar la base de datos | `go run ./cmd/vaciar` (pide confirmar; con `-si` no pregunta). Nunca contra la base real sin pedírselo al usuario |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
@@ -126,9 +137,11 @@ Los cuatro análisis (vet, staticcheck, modernize y `go fix -diff`) deben
 salir limpios antes de entregar. `go fix` sin `-diff` aplica los modernizadores.
 No corras ninguno sobre `./...`: incluye `build/`, que es de Wails.
 
-El paquete `main` tiene dos archivos con el mismo nombre de función y distinto
-tag (`exportar_escritorio.go`, `!server`; `exportar_servidor.go`, `server`).
-Revisa los dos modos: `go vet .` y `go vet -tags server .`.
+El paquete `main` tiene dos pares de archivos con el mismo nombre y distinto
+tag: `exportar_escritorio.go` (`!server`) y `exportar_servidor.go`
+(`server`) definen `guardarExportacion`; `modo_escritorio.go` y
+`modo_servidor.go` definen `modoServidor`. Revisa los dos modos: `go vet .` y
+`go vet -tags server .`.
 
 `frontend/dist` debe existir antes de compilar Go (`main.go` lo incrusta). Si
 falla el embed, corre antes `cd frontend && npm run build`.
@@ -169,12 +182,18 @@ falla al escribirlo. Sin cerrar la app del usuario:
   `GruposService`; `calendarios_service_test.go`, los de H3, y crea las
   colisiones como lo haría el usuario: adelantando un ciclo con
   `AceptarColisiones`.
+- Los de la API (`api_test.go`) parten de `apiDePrueba(t)`: monta la API como
+  la sirve el modo servidor y pide con `pedir`, desde `127.0.0.1` y con
+  `Host: localhost`. Corren sin el tag `server` porque `conAPI` no depende de
+  él; solo lo usa `main.go` para decidir si la monta.
 
 ## Cómo viaja una llamada
 
 ```text
 componente React → src/lib/api.ts → frontend/bindings (generado)
   → *Service (paquete main) → store → PostgreSQL
+
+script o agente → HTTP /api/v1 (solo en modo servidor) → *Service → …
 ```
 
 1. Un método exportado de un `*Service` queda expuesto a la interfaz. Wails
@@ -187,6 +206,9 @@ componente React → src/lib/api.ts → frontend/bindings (generado)
    contexto** se consulta la base: si la interfaz cancela la llamada, se
    cancela la consulta.
 4. El frontend importa **solo** desde `@/lib/api`, nunca directo de `bindings/`.
+5. La API local llama a esos mismos servicios (ver «API local»). Lo que puede
+   hacer la interfaz y no la API es una laguna: si hace falta en las dos,
+   añádela a la tabla de operaciones.
 
 ## Errores
 
@@ -200,6 +222,7 @@ No metas JSON en `Error()`: es lo que se registra y lo que envuelve `%w`.
 | `tipo` | Cuándo | Qué trae |
 |---|---|---|
 | `validacion` | Un campo no pasa | `errores` por campo |
+| `referenciaInvalida` | Se referencia una fila que no existe, o que no es del lugar esperado (un aula de otra sede) | — |
 | `enUso` | Se borra algo referenciado | `uso` con conteos |
 | `duplicado` | Valor único repetido | — |
 | `noEncontrado` | La fila no existe | — |
@@ -207,6 +230,7 @@ No metas JSON en `Error()`: es lo que se registra y lo que envuelve `%w`.
 | `conflicto` | Un horario no se puede guardar: pisa una clase del profesor (o dos del propio grupo) o deja al profesor por encima de su máximo | `revision` completa |
 | `confirmacion` | Hay clases en sedes distintas muy seguidas y falta confirmar | `revision`, con los traslados |
 | `colisiones` | Las fechas nuevas de un ciclo dejan clases del mismo profesor pisándose y falta la aceptación del usuario | `colisiones` (ver abajo) |
+| `peticion` | Solo lo produce la API: la petición está mal formada | — |
 | `interno` | Cualquier otro caso | el mensaje original |
 
 `revision` es el mismo `scheduling.Revision` que devuelve `GruposService.Revisar`
@@ -219,6 +243,44 @@ En el frontend, `aErrorApi(e)` lee `cause`. Lo que no trae `cause` (un fallo de
 la red o de la propia llamada) sale como `interno`. Un error de servicio que
 llega como `interno` significa que alguien devolvió un `error` sin pasar por
 `errorAPI`.
+
+## API local
+
+Una API HTTP en JSON con todo lo que hace la interfaz, para operar Classer
+desde scripts y agentes. La referencia, con recetas de `curl`, está en
+[`docs/API.md`](docs/API.md), y `.agents/skills/classer-api/SKILL.md` es lo que
+debe leer un agente antes de usarla.
+
+- **Solo existe en el modo servidor.** `manejadorDeActivos` (`main.go`) envuelve
+  el servidor de archivos con `api.conAPI` únicamente si `modoServidor`. La
+  aplicación de escritorio no la tiene.
+- **Una tabla manda.** `operaciones()` (`api_rutas.go`) lista las operaciones
+  en el orden del índice; de ella salen a la vez las rutas del `ServeMux` y
+  `GET /api/v1`. Para añadir una, añade una fila con un armador (`consulta`,
+  `alta`, `cambio`, `baja` o `conCuerpo`) y documéntala en `docs/API.md`.
+- **Llama a los mismos servicios que la interfaz**, sin lógica propia: lo que
+  la API valida es la petición (parámetros y cuerpo), y lo demás lo decide el
+  servicio. Un método de servicio nuevo para la API (`CiclosService.Obtener`,
+  `AppService.VaciarDatos`) también sale en los bindings.
+- **Solo la propia máquina.** `soloLocal` exige dirección de bucle invertido
+  **y** un nombre de anfitrión local (`localhost`, `127.0.0.1`, `::1`,
+  `*.localhost`). Lo segundo es lo que detiene a una página de otro sitio: sin
+  contraseñas, la API vive de que nadie más pueda pedirla. No lo relajes.
+- **El cuerpo es JSON y nada más.** `leerCuerpo` rechaza lo que no es
+  `application/json` (415) y, con `DisallowUnknownFields`, los campos que no
+  existen (400, nombrando el campo): para un script, un nombre mal escrito
+  debe fallar y no pasarse por alto.
+- **Las respuestas son uniformes.** `escribirJSON` pasa todo por `sinNulos`:
+  una lista sin elementos sale como `[]` y las horas, en UTC. Un error sale
+  como `{"error": …}` con el estado de `estadoHTTPDe`; los 404 y 405 que pone
+  el enrutador en texto plano los vuelve a responder en JSON `conEstado`.
+- **Excel** se responde con el archivo: `enviarXLSX` decodifica el base64 que
+  entrega `guardarExportacion` en el modo servidor.
+- `POST /datos/vaciar` borra toda la base y exige la palabra `borrar` en el
+  cuerpo. No lo llames contra la base real sin pedírselo al usuario.
+- Para probarla sin tocar los datos del usuario: `wails3 task build:server` y
+  lanzar `bin/classer-server.exe` con `CLASSER_DB_DSN` en la base de pruebas y
+  `APPDATA` en una carpeta temporal.
 
 ## Convenciones
 
@@ -243,7 +305,8 @@ llega como `interno` significa que alguien devolvió un `error` sin pasar por
 - Una lista que viaja a la interfaz nace vacía y no nula (`[]T{}`): los
   bindings la tipan como `T[] | null`, pero el frontend no debería tener que
   pensar en `null` por una lista simplemente vacía. Los parches «si es nil,
-  hazla vacía» van en la función que la produce, no en cada llamador.
+  hazla vacía» van en la función que la produce, no en cada llamador. Por la
+  API no hace falta ninguno: `sinNulos` las convierte todas al responder.
 
 ### Para añadir una rebanada (por ejemplo, Grupos)
 
@@ -266,6 +329,8 @@ Profesores es la referencia completa de estos pasos: `profesores_service.go`,
 5. Regenera bindings y re-exporta en `src/lib/api.ts`.
 6. Página en `src/features/<entidad>/` y ruta en `src/app/router.tsx`, con
    `pagina()`.
+7. Si debe salir por la API local, añade la fila a `operaciones()`
+   (`api_rutas.go`) y documenta la operación en `docs/API.md`.
 
 En el frontend, cada entidad sigue el mismo patrón de tres piezas:
 
@@ -630,6 +695,10 @@ Después llegaron el exporte del horario de cada profesor, los instaladores y el
 tema claro u oscuro elegible (rama `tema-oscuro`). Del tema, lo que no es
 obvio: lo guarda Go en la configuración local, no el navegador, para que la
 ventana nativa nazca ya con él; ver «Tema de la interfaz».
+
+Después, en la rama `vaciar-base`: el comando para dejar la base vacía
+(`cmd/vaciar`), el cambio al instante de la barra de título de macOS y la API
+local, para operar Classer desde scripts y agentes; ver «API local».
 
 ## Entorno de desarrollo verificado
 

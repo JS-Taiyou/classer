@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"log/slog"
+	"net/http"
 
 	"github.com/JS-Taiyou/classer/internal/config"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,20 +30,50 @@ func main() {
 	}
 	conexion := nuevaConexion(cfg.DSNDeBaseDeDatos())
 
+	// Los mismos servicios atienden a la interfaz (por los bindings) y a la
+	// API local, que en el modo servidor cuelga del servidor de archivos en
+	// /api/v1.
+	servicios := struct {
+		app           *AppService
+		sedes         *SedesService
+		aulas         *AulasService
+		ciclos        *CiclosService
+		configuracion *ConfiguracionService
+		profesores    *ProfesoresService
+		materias      *MateriasService
+		grupos        *GruposService
+		calendarios   *CalendariosService
+		busqueda      *BusquedaService
+	}{
+		&AppService{conexion: conexion},
+		&SedesService{conexion: conexion},
+		&AulasService{conexion: conexion},
+		&CiclosService{conexion: conexion},
+		&ConfiguracionService{conexion: conexion},
+		&ProfesoresService{conexion: conexion},
+		&MateriasService{conexion: conexion},
+		&GruposService{conexion: conexion},
+		&CalendariosService{conexion: conexion},
+		&BusquedaService{conexion: conexion},
+	}
+	apiLocal := nuevaAPI(servicios.app, servicios.sedes, servicios.aulas, servicios.ciclos,
+		servicios.configuracion, servicios.profesores, servicios.materias, servicios.grupos,
+		servicios.calendarios, servicios.busqueda)
+
 	app := application.New(application.Options{
 		Name:        "classer",
 		Description: "Asistencia en la asignación de horarios de profesores",
 		Services: []application.Service{
-			application.NewService(&AppService{conexion: conexion}),
-			application.NewService(&SedesService{conexion: conexion}),
-			application.NewService(&AulasService{conexion: conexion}),
-			application.NewService(&CiclosService{conexion: conexion}),
-			application.NewService(&ConfiguracionService{conexion: conexion}),
-			application.NewService(&ProfesoresService{conexion: conexion}),
-			application.NewService(&MateriasService{conexion: conexion}),
-			application.NewService(&GruposService{conexion: conexion}),
-			application.NewService(&CalendariosService{conexion: conexion}),
-			application.NewService(&BusquedaService{conexion: conexion}),
+			application.NewService(servicios.app),
+			application.NewService(servicios.sedes),
+			application.NewService(servicios.aulas),
+			application.NewService(servicios.ciclos),
+			application.NewService(servicios.configuracion),
+			application.NewService(servicios.profesores),
+			application.NewService(servicios.materias),
+			application.NewService(servicios.grupos),
+			application.NewService(servicios.calendarios),
+			application.NewService(servicios.busqueda),
 			application.NewService(&TemaService{}),
 		},
 		// El detalle de un error de un servicio (ver ErrorAPI) llega a la
@@ -50,7 +81,7 @@ func main() {
 		// mensaje que se lee.
 		MarshalError: marshalingDeError,
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: manejadorDeActivos(apiLocal, application.AssetFileServerFS(assets)),
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
@@ -78,4 +109,14 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// manejadorDeActivos sirve los archivos de la interfaz y, en el modo servidor,
+// monta encima la API local, que responde en /api/v1. La aplicación de
+// escritorio no la tiene.
+func manejadorDeActivos(apiLocal *api, archivos http.Handler) http.Handler {
+	if !modoServidor {
+		return archivos
+	}
+	return apiLocal.conAPI(archivos)
 }

@@ -55,6 +55,9 @@ grupos pertenecen a ciclos, y los ciclos pasados se conservan.
 - **Claro u oscuro.** El tema se elige en el encabezado y Classer lo recuerda.
   Por defecto sigue al sistema, y en la aplicación de escritorio la barra de
   título de la ventana va a juego.
+- **API local.** Corrida en modo servidor, Classer ofrece una API en JSON,
+  solo para la propia máquina, con la que un script o un agente puede hacer
+  todo lo que hace la interfaz.
 
 ## Capturas
 
@@ -114,6 +117,10 @@ solo hay geometría y texto, en funciones puras.
   SQLite después, y listas ordenadas con las reglas del español.
 - **Un solo calendario.** La ficha del profesor, las de sede y materia, la
   lista de grupos y la búsqueda reutilizan el mismo componente.
+- **Una sola lógica para la interfaz y para la API.** La API local llama a
+  los mismos servicios que la interfaz: un horario se revisa igual venga de
+  donde venga. Y sale de una tabla de operaciones, de la que también sale su
+  propio índice.
 - **Calidad automatizada.** Tests de integración contra una base de pruebas
   desechable, `go vet`, `staticcheck`, `modernize`, `go fix` y `tsc`, todos
   limpios antes de cada entrega.
@@ -189,7 +196,7 @@ solo hay geometría y texto, en funciones puras.
 | Revisión estática de Go | `go vet . ./cmd/... ./internal/...` |
 | Tipos del frontend | `cd frontend && npx tsc --noEmit` |
 | Compilar el frontend | `cd frontend && npm run build` |
-| Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080> |
+| Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080>; ahí está también la API, en <http://localhost:8080/api/v1> |
 
 Los tests de integración usan la base de datos indicada en `CLASSER_TEST_DSN` o
 en `database.dsnPruebas` del archivo de configuración local. Debe ser una base
@@ -210,12 +217,27 @@ que no pide permiso de administrador. En macOS y en Linux cada instalador se
 compila en su propio sistema; los comandos están en «Despliegue» de
 [`docs/SPEC.md`](docs/SPEC.md).
 
+### API local
+
+Para operar Classer desde un script o un agente —cargar datos, revisar
+horarios, exportar— arráncala en modo servidor y usa su API:
+
+```sh
+wails3 task run:server
+curl http://localhost:8080/api/v1/estado
+```
+
+Acepta lo mismo que la interfaz: altas, cambios y borrados de cada entidad,
+grupos con su horario, calendario, búsqueda, Excel y ajustes. Solo responde a
+la propia máquina, y usa la misma base que la aplicación de escritorio. La
+referencia, con recetas de `curl`, está en [`docs/API.md`](docs/API.md).
+
 ## Estado
 
 El plan de la especificación está completo: cimientos; profesores, materias y
 ciclos; grupos con su editor de horario; calendarios; y búsqueda avanzada. A
 eso se sumaron las colisiones sin resolver, la exportación del horario de
-cada profesor y el tema claro u oscuro.
+cada profesor, el tema claro u oscuro y la API local.
 
 Está **desarrollada y probada en Windows 11**. Los instaladores de macOS y de
 Linux están preparados, pero sin verificar.
@@ -229,6 +251,7 @@ profesores por grupo, feriados y sugerencias automáticas de horario.
 ```
 .
 ├── main.go, *_service.go    Servicios que la interfaz llama a través de los bindings
+├── api*.go                  La API local del modo servidor, en JSON
 ├── internal/
 │   ├── domain/              Modelos y tipos del dominio
 │   ├── scheduling/          Lógica pura de horarios: solapes, ciclos, conflictos
@@ -241,13 +264,15 @@ profesores por grupo, feriados y sugerencias automáticas de horario.
 │   ├── src/components/      Calendario, editor de horario y controles compartidos
 │   ├── src/lib/             Lógica de la interfaz, en funciones puras
 │   └── bindings/            Generados por Wails; no se editan a mano
-└── docs/                    Especificación y capturas
+└── docs/                    Especificación, referencia de la API y capturas
 ```
 
 ## Documentación
 
 - [`docs/SPEC.md`](docs/SPEC.md): especificación funcional completa, con las
   reglas de horarios y el plan por hitos.
+- [`docs/API.md`](docs/API.md): la API local, operación por operación, con
+  recetas de `curl`.
 - [`AGENTS.md`](AGENTS.md): cómo está construido, los comandos y las reglas
   para cambiarlo.
 

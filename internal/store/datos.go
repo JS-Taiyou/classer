@@ -40,6 +40,11 @@ func (s *Store) HayDatos(ctx context.Context) (bool, error) {
 	return false, nil
 }
 
+// ConfirmacionDeVaciar es la palabra que exigen las herramientas que vacían la
+// base (el comando cmd/vaciar y la API): que se borre todo no debe salir de un
+// «sí» dado sin leer.
+const ConfirmacionDeVaciar = "borrar"
+
 // Conteo dice cuántas filas hay en cada tabla de datos, por nombre de tabla.
 func (s *Store) Conteo(ctx context.Context) (map[string]int64, error) {
 	conteo := make(map[string]int64, len(tablasDeDatos))

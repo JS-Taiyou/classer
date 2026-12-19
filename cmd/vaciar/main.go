@@ -23,10 +23,6 @@ import (
 	"github.com/JS-Taiyou/classer/internal/store"
 )
 
-// confirmacion es lo que hay que escribir para que el comando borre. Se pide
-// una palabra a propósito: no vale un «sí» dado sin leer.
-const confirmacion = "borrar"
-
 // nombres es como se presenta al usuario cada tabla de datos, en el orden en
 // que se listan. Una tabla que no esté aquí se muestra con su nombre propio.
 var nombres = [...]struct{ tabla, singular, plural string }{
@@ -103,12 +99,12 @@ func ejecutar(dsn string, si bool, entrada io.Reader, salida, errores io.Writer)
 // confirmar pide la palabra de confirmación y dice si se escribió. Solo vale
 // esa palabra, en mayúsculas o minúsculas; un fin de archivo tampoco cuenta.
 func confirmar(entrada io.Reader, salida io.Writer) bool {
-	fmt.Fprintf(salida, "Escribe «%s» para confirmar: ", confirmacion)
+	fmt.Fprintf(salida, "Escribe «%s» para confirmar: ", store.ConfirmacionDeVaciar)
 	linea, err := bufio.NewReader(entrada).ReadString('\n')
 	if err != nil && linea == "" {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(linea), confirmacion)
+	return strings.EqualFold(strings.TrimSpace(linea), store.ConfirmacionDeVaciar)
 }
 
 // total suma las filas de todas las tablas.

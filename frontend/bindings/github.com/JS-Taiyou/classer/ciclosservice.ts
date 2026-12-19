@@ -66,3 +66,10 @@ export function FechaFinSugerida(inicio: string, duracion: string): $Cancellable
 export function Listar(): $CancellablePromise<$models.CicloConEstado[] | null> {
     return $Call.ByID(2099259547);
 }
+
+/**
+ * Obtener devuelve un ciclo por su identificador.
+ */
+export function Obtener(id: string): $CancellablePromise<domain$0.Ciclo> {
+    return $Call.ByID(4212194411, id);
+}

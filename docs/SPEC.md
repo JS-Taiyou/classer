@@ -687,6 +687,28 @@ contra qué base va —sin la contraseña— y cuánto hay en ella, y hay que es
 `borrar`; con `-si` no pregunta. Los ajustes globales se conservan, porque son
 configuración de la institución y no datos de demostración.
 
+### API local
+
+Corrida en modo servidor (`wails3 task run:server`), Classer ofrece una API
+HTTP en JSON en `http://localhost:8080/api/v1`, para operarla desde scripts y
+agentes. La referencia completa está en [`docs/API.md`](API.md).
+
+- **Hace lo que hace la interfaz**, llamando a los mismos servicios: altas,
+  cambios y borrados de cada entidad, grupos con su horario y su revisión,
+  calendario, búsqueda avanzada, Excel, ajustes y vaciar la base.
+- **Solo responde a la propia máquina.** Exige que la petición venga de bucle
+  invertido y con `localhost` o `127.0.0.1` como anfitrión. No hay
+  contraseñas: eso es lo que la mantiene local.
+- **Estricta con lo que recibe.** Cuerpos en JSON nada más; un campo
+  desconocido es un error y no se ignora.
+- **Los errores piden lo mismo que la interfaz.** Un horario que pisa una
+  clase del profesor no se guarda; uno con clases en sedes distintas muy
+  seguidas se guarda al repetir la petición con `confirmarTraslado`; unas
+  fechas de ciclo que dejan clases pisándose, con `aceptarColisiones`.
+- **Vaciar exige la palabra.** `POST /datos/vaciar` pide
+  `{"confirmacion": "borrar"}`: el agente no se lo puede saltar.
+- No existe en la aplicación de escritorio.
+
 ### Instaladores
 
 El binario que da `wails3 task build` es un ejecutable suelto: no se registra

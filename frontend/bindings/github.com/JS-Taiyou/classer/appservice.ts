@@ -37,3 +37,11 @@ export function GuardarConexion(dsn: string): $CancellablePromise<$models.Estado
 export function ProbarConexion(dsn: string): $CancellablePromise<$models.EstadoConexion> {
     return $Call.ByID(2270792563, dsn);
 }
+
+/**
+ * VaciarDatos borra todos los datos de la base y devuelve cuántas filas quitó
+ * de cada tabla. Exige la palabra de confirmación, igual que cmd/vaciar.
+ */
+export function VaciarDatos(confirmacion: string): $CancellablePromise<{ [_ in string]?: number } | null> {
+    return $Call.ByID(2834503251, confirmacion);
+}
