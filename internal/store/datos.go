@@ -22,6 +22,10 @@ type Datos struct {
 	Bloques    []domain.BloqueHorario
 }
 
+// tablasDeDatos son las tablas con datos de la institución, en el orden en que
+// se vacían: primero las que refieren a otras, para no violar las claves foráneas.
+var tablasDeDatos = [...]string{"bloques_horario", "grupos", "ciclos", "materias", "profesores", "aulas", "sedes"}
+
 // HayDatos indica si la base ya tiene sedes, profesores, materias o ciclos.
 func (s *Store) HayDatos(ctx context.Context) (bool, error) {
 	for _, modelo := range []any{&domain.Sede{}, &domain.Profesor{}, &domain.Materia{}, &domain.Ciclo{}} {
@@ -36,16 +40,59 @@ func (s *Store) HayDatos(ctx context.Context) (bool, error) {
 	return false, nil
 }
 
+// Conteo dice cuántas filas hay en cada tabla de datos, por nombre de tabla.
+func (s *Store) Conteo(ctx context.Context) (map[string]int64, error) {
+	conteo := make(map[string]int64, len(tablasDeDatos))
+	for _, tabla := range tablasDeDatos {
+		var filas int64
+		if err := s.db.WithContext(ctx).Table(tabla).Count(&filas).Error; err != nil {
+			return nil, traducir(err)
+		}
+		conteo[tabla] = filas
+	}
+	return conteo, nil
+}
+
+// Vaciar borra todos los datos de la base en una sola transacción y devuelve
+// cuántas filas quitó de cada tabla. El esquema queda intacto: la base queda
+// como recién migrada, lista para capturar datos reales. Los ajustes globales
+// no se tocan: son configuración de la institución, no datos.
+func (s *Store) Vaciar(ctx context.Context) (map[string]int64, error) {
+	borrado := make(map[string]int64, len(tablasDeDatos))
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, tabla := range tablasDeDatos {
+			filas, err := borrarTabla(tx, tabla)
+			if err != nil {
+				return err
+			}
+			borrado[tabla] = filas
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return borrado, nil
+}
+
+// borrarTabla quita todas las filas de una tabla y devuelve cuántas eran.
+func borrarTabla(tx *gorm.DB, tabla string) (int64, error) {
+	resultado := tx.Exec("DELETE FROM " + tabla)
+	if resultado.Error != nil {
+		return 0, traducir(resultado.Error)
+	}
+	return resultado.RowsAffected, nil
+}
+
 // CargarDatos borra los datos actuales y guarda estos, en una sola transacción:
 // o entra todo o no entra nada. Los ajustes globales no se tocan. Las filas sin
 // identificador reciben uno nuevo, así que las referencias entre ellas se
 // resuelven antes de llamar a este método.
 func (s *Store) CargarDatos(ctx context.Context, datos *Datos) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// En orden inverso para no violar las claves foráneas.
-		for _, tabla := range []string{"bloques_horario", "grupos", "ciclos", "materias", "profesores", "aulas", "sedes"} {
-			if err := tx.Exec("DELETE FROM " + tabla).Error; err != nil {
-				return traducir(err)
+		for _, tabla := range tablasDeDatos {
+			if _, err := borrarTabla(tx, tabla); err != nil {
+				return err
 			}
 		}
 		for _, lista := range []any{

@@ -56,6 +56,8 @@ internal/
   config/                Configuración local (DSN y tema), fuera del repositorio.
                          Se guarda en un archivo aparte y se reemplaza.
 cmd/seed/                Comando que carga los datos de demostración.
+cmd/vaciar/              Comando que deja la base sin datos, con el esquema y
+                         los ajustes globales intactos. Pide confirmar.
 frontend/
   bindings/              GENERADO por Wails. No se edita a mano.
   src/app/               Router, estado global, tema y marco de la aplicación.
@@ -98,6 +100,7 @@ build/                   Empaquetado de Wails. Los assets (iconos, Info.plist,
 | Instalador de Windows | `wails3 task package` → `bin/classer-amd64-installer.exe` |
 | Probar sin ventana nativa | `wails3 task run:server` y abrir <http://localhost:8080> |
 | Cargar datos de demostración | `go run ./cmd/seed` (con `-reemplazar` si la base ya tiene datos) |
+| Vaciar la base de datos | `go run ./cmd/vaciar` (pide confirmar; con `-si` no pregunta). Nunca contra la base real sin pedírselo al usuario |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
 | Revisión estática | `go vet . ./cmd/... ./internal/...` y `go vet -tags server .` |
 | Más análisis | `go run honnef.co/go/tools/cmd/staticcheck@latest . ./cmd/... ./internal/...` |

@@ -171,6 +171,17 @@ TypeScript there is only geometry and text, in pure functions.
    a finished one. It does not overwrite a database that has data; to replace
    it, add `-reemplazar`.
 
+   To keep the database empty and enter real data:
+
+   ```sh
+   go run ./cmd/vaciar
+   ```
+
+   It deletes every row of the configured database —campuses, classrooms,
+   teachers, subjects, terms, groups and schedules— and keeps the schema and
+   the global settings. It asks you to type `borrar` to confirm; with `-si` it
+   does not ask.
+
 ### Common commands
 
 | What | Command |
@@ -178,6 +189,7 @@ TypeScript there is only geometry and text, in pure functions.
 | Development with reload | `wails3 task dev` |
 | Build | `wails3 task build` |
 | Demo data | `go run ./cmd/seed` |
+| Empty the database | `go run ./cmd/vaciar` |
 | Go tests | `go test . ./cmd/... ./internal/...` |
 | Go static analysis | `go vet . ./cmd/... ./internal/...` |
 | Frontend types | `cd frontend && npx tsc --noEmit` |

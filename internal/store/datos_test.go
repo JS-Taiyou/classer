@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 
 	"github.com/JS-Taiyou/classer/internal/domain"
@@ -194,4 +195,83 @@ func TestCargarDatosYGruposDeCiclo(t *testing.T) {
 			t.Errorf("cargar datos tocó los ajustes globales: hay %d filas (err %v)", ajustes, err)
 		}
 	})
+}
+
+func TestVaciar(t *testing.T) {
+	st := tiendaDePrueba(t)
+	ctx := context.Background()
+
+	// Con la base recién migrada no hay nada que borrar, y no falla.
+	conteo, err := st.Conteo(ctx)
+	if err != nil {
+		t.Fatalf("Conteo() en base vacía error = %v", err)
+	}
+	if len(conteo) != len(tablasDeDatos) {
+		t.Fatalf("Conteo() devolvió %d tablas, se esperaban %d", len(conteo), len(tablasDeDatos))
+	}
+	for tabla, filas := range conteo {
+		if filas != 0 {
+			t.Errorf("Conteo() en base vacía encontró %d filas en %s", filas, tabla)
+		}
+	}
+	if borrado, err := st.Vaciar(ctx); err != nil {
+		t.Fatalf("Vaciar() en base vacía error = %v", err)
+	} else {
+		for tabla, filas := range borrado {
+			if filas != 0 {
+				t.Errorf("Vaciar() en base vacía dice haber borrado %d filas de %s", filas, tabla)
+			}
+		}
+	}
+
+	// Un ajuste global cambiado debe sobrevivir: no es un dato de demostración.
+	ajustes := domain.ConfiguracionPorDefecto()
+	ajustes.MaximoHorasProfesor = 24
+	if err := st.GuardarConfiguracion(ctx, &ajustes); err != nil {
+		t.Fatalf("GuardarConfiguracion() error = %v", err)
+	}
+
+	datos := datosDePrueba()
+	if err := st.CargarDatos(ctx, &datos); err != nil {
+		t.Fatalf("CargarDatos() error = %v", err)
+	}
+	esperado := map[string]int64{
+		"sedes": 2, "aulas": 1, "profesores": 2, "materias": 1, "ciclos": 2, "grupos": 2, "bloques_horario": 3,
+	}
+	conteo, err = st.Conteo(ctx)
+	if err != nil {
+		t.Fatalf("Conteo() error = %v", err)
+	}
+	if !maps.Equal(conteo, esperado) {
+		t.Fatalf("Conteo() = %v, se esperaba %v", conteo, esperado)
+	}
+
+	borrado, err := st.Vaciar(ctx)
+	if err != nil {
+		t.Fatalf("Vaciar() error = %v", err)
+	}
+	if !maps.Equal(borrado, esperado) {
+		t.Errorf("Vaciar() dice haber borrado %v, se esperaba %v", borrado, esperado)
+	}
+	if hay, err := st.HayDatos(ctx); err != nil || hay {
+		t.Errorf("HayDatos() tras vaciar = (%v, %v), se esperaba false", hay, err)
+	}
+	if conteo, err = st.Conteo(ctx); err != nil {
+		t.Fatalf("Conteo() tras vaciar error = %v", err)
+	}
+	for tabla, filas := range conteo {
+		if filas != 0 {
+			t.Errorf("tras vaciar quedan %d filas en %s", filas, tabla)
+		}
+	}
+	// Y la base sigue sirviendo: se puede cargar de nuevo.
+	otra := datosDePrueba()
+	if err := st.CargarDatos(ctx, &otra); err != nil {
+		t.Errorf("CargarDatos() tras vaciar error = %v", err)
+	}
+
+	guardada, err := st.Configuracion(ctx)
+	if err != nil || guardada.MaximoHorasProfesor != 24 {
+		t.Errorf("Configuracion() tras vaciar = (%+v, %v): vaciar tocó los ajustes globales", guardada, err)
+	}
 }

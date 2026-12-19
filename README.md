@@ -167,6 +167,16 @@ solo hay geometría y texto, en funciones puras.
    terminado. No sobrescribe una base con datos; para sustituirlos, añade
    `-reemplazar`.
 
+   Para quedarte con la base vacía y capturar datos reales:
+
+   ```sh
+   go run ./cmd/vaciar
+   ```
+
+   Borra todos los datos de la base configurada —sedes, aulas, profesores,
+   materias, ciclos, grupos y horarios— y conserva el esquema y los ajustes
+   globales. Pide escribir `borrar` para confirmar; con `-si` no pregunta.
+
 ### Comandos habituales
 
 | Qué | Comando |
@@ -174,6 +184,7 @@ solo hay geometría y texto, en funciones puras.
 | Desarrollo con recarga | `wails3 task dev` |
 | Compilar | `wails3 task build` |
 | Datos de demostración | `go run ./cmd/seed` |
+| Vaciar la base de datos | `go run ./cmd/vaciar` |
 | Tests de Go | `go test . ./cmd/... ./internal/...` |
 | Revisión estática de Go | `go vet . ./cmd/... ./internal/...` |
 | Tipos del frontend | `cd frontend && npx tsc --noEmit` |

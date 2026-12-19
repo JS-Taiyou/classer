@@ -30,13 +30,10 @@ func main() {
 
 // ejecutar carga los datos y devuelve el código de salida.
 func ejecutar(dsn string, reemplazar bool, salida, errores io.Writer) int {
-	if strings.TrimSpace(dsn) == "" {
-		cfg, err := config.Cargar()
-		if err != nil {
-			fmt.Fprintln(errores, "no se pudo leer la configuración:", err)
-			return 1
-		}
-		dsn = cfg.DSNDeBaseDeDatos()
+	dsn, err := config.DSNDeAplicacion(dsn)
+	if err != nil {
+		fmt.Fprintln(errores, err)
+		return 1
 	}
 	if strings.TrimSpace(dsn) == "" {
 		fmt.Fprintln(errores, "no hay base de datos configurada: abre Classer y configura la conexión, o usa -dsn.")

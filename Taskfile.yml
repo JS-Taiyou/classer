@@ -44,6 +44,11 @@ tasks:
     cmds:
       - go run ./cmd/seed {{.CLI_ARGS}}
 
+  vaciar:
+    summary: Empties the configured database, keeping the schema (asks for confirmation; add CLI_ARGS="-si" to skip it)
+    cmds:
+      - go run ./cmd/vaciar {{.CLI_ARGS}}
+
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
     cmds:

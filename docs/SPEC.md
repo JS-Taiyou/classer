@@ -680,6 +680,13 @@ cinco materias, cinco ciclos, veinte grupos y sus bloques.
 - Todos los datos son inventados: correos en `example.com` y teléfonos que
   empiezan por 0000.
 
+Para empezar de cero con datos reales, `go run ./cmd/vaciar` (o
+`wails3 task vaciar`) borra todos los datos de la base configurada en una sola
+transacción y deja el esquema como recién migrado. **Pide confirmar**: dice
+contra qué base va —sin la contraseña— y cuánto hay en ella, y hay que escribir
+`borrar`; con `-si` no pregunta. Los ajustes globales se conservan, porque son
+configuración de la institución y no datos de demostración.
+
 ### Instaladores
 
 El binario que da `wails3 task build` es un ejecutable suelto: no se registra
