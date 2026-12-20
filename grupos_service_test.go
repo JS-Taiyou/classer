@@ -48,19 +48,52 @@ func nuevaTiendaDeServicio(t *testing.T) (*conexion, store.Datos) {
 	return &conexion{tienda: st}, datos
 }
 
+// tipoDeError revisa que el error sea de la API y devuelve su tipo y su detalle.
+func tipoDeError(t *testing.T, err error) (string, *ErrorAPI) {
+	t.Helper()
+	var api *ErrorAPI
+	if !errors.As(err, &api) {
+		t.Fatalf("se esperaba un ErrorAPI, vino %v", err)
+	}
+	return api.Tipo, api
+}
+
+// cuantosGrupos dice cuántos grupos hay cuyo nombre contiene el texto.
+func cuantosGrupos(t *testing.T, st *store.Store, texto string) int {
+	t.Helper()
+	grupos, err := st.ListarGrupos(t.Context(), store.FiltroGrupo{Texto: texto})
+	if err != nil {
+		t.Fatalf("ListarGrupos() error = %v", err)
+	}
+	return len(grupos)
+}
+
+// grupoEnLinea arma la entrada de un grupo a distancia, con una clase el día
+// indicado. Sin profesor si profesor es nil.
+func grupoEnLinea(materiaID string, profesor *domain.Profesor, sedeID string, ciclo domain.Ciclo, nombre string, dia, inicio, duracion int) GrupoEntrada {
+	e := GrupoEntrada{SedeID: sedeID, CicloID: ciclo.ID, MateriaID: materiaID, Nombre: nombre,
+		Bloques: []BloqueEntrada{{DiaSemana: dia, InicioMin: inicio, DuracionMin: duracion, Modalidad: domain.ModalidadDistancia}}}
+	if profesor != nil {
+		e.ProfesorID = &profesor.ID
+	}
+	return e
+}
+
 func TestGruposCriteriosDeAceptacion(t *testing.T) {
 	conexion, datos := nuevaTiendaDeServicio(t)
 	servicio := &GruposService{conexion: conexion}
 	ctx := context.Background()
 	st := conexion.obtener()
 
-	var ana, bruno, felipe *domain.Profesor
+	var ana, bruno, carolina, felipe *domain.Profesor
 	for i := range datos.Profesores {
 		switch datos.Profesores[i].Apellidos {
 		case "Torres Rangel":
 			ana = &datos.Profesores[i]
 		case "Medina Solís":
 			bruno = &datos.Profesores[i]
+		case "Pérez Laguna":
+			carolina = &datos.Profesores[i]
 		case "Ríos Duarte":
 			felipe = &datos.Profesores[i]
 		}
@@ -108,35 +141,15 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 
 	// enLinea arma la entrada de un grupo a distancia, con una clase por día indicado.
 	enLinea := func(profesor *domain.Profesor, sede domain.Sede, ciclo domain.Ciclo, nombre string, dia, inicio, duracion int) GrupoEntrada {
-		e := GrupoEntrada{SedeID: sede.ID, CicloID: ciclo.ID, MateriaID: materiaPrueba.ID, Nombre: nombre,
-			Bloques: []BloqueEntrada{{DiaSemana: dia, InicioMin: inicio, DuracionMin: duracion, Modalidad: domain.ModalidadDistancia}}}
-		if profesor != nil {
-			e.ProfesorID = &profesor.ID
-		}
-		return e
-	}
-	cuantos := func(nombre string) int {
-		grupos, err := st.ListarGrupos(ctx, store.FiltroGrupo{Texto: nombre})
-		if err != nil {
-			t.Fatalf("ListarGrupos() error = %v", err)
-		}
-		return len(grupos)
-	}
-	tipoDeError := func(err error) (string, *ErrorAPI) {
-		t.Helper()
-		var api *ErrorAPI
-		if !errors.As(err, &api) {
-			t.Fatalf("se esperaba un ErrorAPI, vino %v", err)
-		}
-		return api.Tipo, api
+		return grupoEnLinea(materiaPrueba.ID, profesor, sede.ID, ciclo, nombre, dia, inicio, duracion)
 	}
 
 	t.Run("no se guarda un grupo que pisa otra clase del profesor", func(t *testing.T) {
 		// Ana ya da clase los lunes de 10:00 a 12:00 en Centro.
 		e := enLinea(ana, centro, ciclos["actual"], "Prueba – G1", 1, 11*60, 60)
-		antes := cuantos("Prueba – G1")
+		antes := cuantosGrupos(t, st, "Prueba – G1")
 		_, err := servicio.Crear(t.Context(), e)
-		tipo, api := tipoDeError(err)
+		tipo, api := tipoDeError(t, err)
 		if tipo != tipoConflicto {
 			t.Fatalf("Crear() tipo de error = %s (%s), se esperaba conflicto", tipo, api.Mensaje)
 		}
@@ -149,14 +162,16 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 			con.Bloque.DiaSemana != 1 || con.Bloque.InicioMin != 600 {
 			t.Errorf("el conflicto no explica contra quién es: %+v", con)
 		}
-		if despues := cuantos("Prueba – G1"); despues != antes {
+		if despues := cuantosGrupos(t, st, "Prueba – G1"); despues != antes {
 			t.Errorf("el grupo con conflicto quedó guardado: había %d y hay %d", antes, despues)
 		}
 	})
 
 	t.Run("clases pegadas en sedes distintas avisan y, al confirmar, se guardan", func(t *testing.T) {
-		// Ana termina a las 13:00 en Del Valle; empezar a las 13:15 en Satélite deja poco margen.
-		e := enLinea(ana, satelite, ciclos["actual"], "Prueba – G5", 1, 13*60+15, 60)
+		// Carolina empieza a las 8:00 en Del Valle: terminar a las 7:45 en Centro deja
+		// poco margen. A esa hora puede en Centro, así que con su disponibilidad
+		// capturada el aviso de traslado sale igual que sin ella.
+		e := enLinea(carolina, centro, ciclos["actual"], "Prueba – G5", 1, 7*60, 45)
 		revisado, err := servicio.Revisar(t.Context(), "", e)
 		if err != nil {
 			t.Fatalf("Revisar() error = %v", err)
@@ -174,18 +189,18 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		}
 
 		_, err = servicio.Crear(t.Context(), e)
-		tipo, api := tipoDeError(err)
+		tipo, api := tipoDeError(t, err)
 		if tipo != tipoConfirmacion {
 			t.Fatalf("Crear() sin confirmar tipo de error = %s (%s), se esperaba confirmacion", tipo, api.Mensaje)
 		}
-		if cuantos("Prueba – G5") != 0 {
+		if cuantosGrupos(t, st, "Prueba – G5") != 0 {
 			t.Fatal("el grupo se guardó sin confirmar el traslado")
 		}
 		e.ConfirmarTraslado = true
 		if _, err := servicio.Crear(t.Context(), e); err != nil {
 			t.Fatalf("Crear() con confirmación error = %v", err)
 		}
-		if cuantos("Prueba – G5") != 1 {
+		if cuantosGrupos(t, st, "Prueba – G5") != 1 {
 			t.Error("al confirmar el traslado el grupo debió guardarse")
 		}
 	})
@@ -214,14 +229,14 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		// Bruno está justo en las 30 horas: una hora más lo pasa del máximo.
 		e := enLinea(bruno, satelite, ciclos["actual"], "Prueba – G4", 6, 8*60, 60)
 		_, err := servicio.Crear(t.Context(), e)
-		tipo, api := tipoDeError(err)
+		tipo, api := tipoDeError(t, err)
 		if tipo != tipoConflicto || api.Revision == nil || api.Revision.ExcesoDeHoras == nil {
 			t.Fatalf("Crear() error = %+v, se esperaba un conflicto por exceso de horas", api)
 		}
 		if api.Revision.ExcesoDeHoras.TotalMin != 31*60 || api.Revision.ExcesoDeHoras.MaximoMin != 30*60 {
 			t.Errorf("exceso = %+v, se esperaban 31 h contra un máximo de 30 h", api.Revision.ExcesoDeHoras)
 		}
-		if cuantos("Prueba – G4") != 0 {
+		if cuantosGrupos(t, st, "Prueba – G4") != 0 {
 			t.Error("el grupo que deja a Bruno por encima de su máximo quedó guardado")
 		}
 	})
@@ -293,7 +308,7 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		// Pero dos clases del propio grupo que se pisan sí se rechazan, con su propio mensaje.
 		e.Bloques = append(e.Bloques, BloqueEntrada{DiaSemana: 5, InicioMin: 16*60 + 30, DuracionMin: 60, Modalidad: domain.ModalidadDistancia})
 		_, err = servicio.Actualizar(t.Context(), basico.Grupo.ID, e)
-		if tipo, api := tipoDeError(err); tipo != tipoConflicto || !strings.Contains(api.Mensaje, "Dos clases de este grupo") {
+		if tipo, api := tipoDeError(t, err); tipo != tipoConflicto || !strings.Contains(api.Mensaje, "Dos clases de este grupo") {
 			t.Errorf("Actualizar() con clases que se pisan error = %s (%s)", tipo, api.Mensaje)
 		}
 	})
@@ -319,13 +334,13 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 				e := enLinea(ana, centro, ciclos["actual"], "Prueba – G7", 5, 8*60, 60)
 				caso.cambia(&e)
 				_, err := servicio.Crear(t.Context(), e)
-				tipo, api := tipoDeError(err)
+				tipo, api := tipoDeError(t, err)
 				if tipo != tipoValidacion || len(api.Errores) == 0 || api.Errores[0].Campo != quiere[caso.nombre] {
 					t.Errorf("Crear() error = %s %+v, se esperaba validacion en %s", tipo, api.Errores, quiere[caso.nombre])
 				}
 			})
 		}
-		if cuantos("Prueba – G7") != 0 {
+		if cuantosGrupos(t, st, "Prueba – G7") != 0 {
 			t.Error("algún grupo inválido quedó guardado")
 		}
 	})
@@ -334,13 +349,13 @@ func TestGruposCriteriosDeAceptacion(t *testing.T) {
 		// El viernes Felipe empieza a las 9:00 en Del Valle: a las 7:00 en Centro no hay aviso de traslado.
 		e := enLinea(felipe, centro, ciclos["actual"], "inglés básico – g1 vespertino", 5, 7*60, 60)
 		_, err := servicio.Crear(t.Context(), e)
-		if tipo, api := tipoDeError(err); tipo != tipoDuplicado {
+		if tipo, api := tipoDeError(t, err); tipo != tipoDuplicado {
 			t.Errorf("Crear() tipo de error = %s (%s), se esperaba duplicado", tipo, api.Mensaje)
 		}
 		// El nombre repetido se avisa aunque el horario pida confirmación.
 		e.Bloques[0].InicioMin = 8 * 60
 		_, err = servicio.Crear(t.Context(), e)
-		if tipo, api := tipoDeError(err); tipo != tipoDuplicado {
+		if tipo, api := tipoDeError(t, err); tipo != tipoDuplicado {
 			t.Errorf("Crear() nombre repetido con traslado tipo de error = %s (%s), se esperaba duplicado", tipo, api.Mensaje)
 		}
 	})

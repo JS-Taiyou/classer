@@ -13,7 +13,8 @@ import (
 // Verificar comprueba que el conjunto cumpla las reglas que la aplicación
 // aplica al guardar un grupo: campos obligatorios, bloques válidos, ningún
 // profesor con dos clases a la misma hora en ciclos que se solapan, ninguna
-// aula ocupada dos veces y nadie por encima del máximo de horas. Los avisos de
+// aula ocupada dos veces, nadie por encima del máximo de horas y, para quien
+// tiene disponibilidad capturada, ninguna clase fuera de ella. Los avisos de
 // traslado entre sedes no impiden guardar, así que solo se devuelven contados.
 //
 // Usa las mismas funciones del paquete scheduling, de modo que si una regla
@@ -46,6 +47,21 @@ func verificarCampos(datos *store.Datos) []string {
 	}
 	for _, p := range datos.Profesores {
 		revisar("el profesor "+p.NombreCompleto(), p.Validar())
+	}
+	nombresDeProfesor := make(map[string]string, len(datos.Profesores))
+	for _, p := range datos.Profesores {
+		nombresDeProfesor[p.ID] = p.NombreCompleto()
+	}
+	vistas := map[domain.Disponibilidad]bool{}
+	for _, d := range datos.Disponibilidad {
+		// Sin el identificador ni las marcas: la misma franja dos veces se nota.
+		franja := d
+		franja.Modelo = domain.Modelo{}
+		if vistas[franja] {
+			problemas = append(problemas, fmt.Sprintf("la disponibilidad de %s repite una franja", nombresDeProfesor[d.ProfesorID]))
+		}
+		vistas[franja] = true
+		revisar("una franja de disponibilidad de "+nombresDeProfesor[d.ProfesorID], d.Validar())
 	}
 	for _, m := range datos.Materias {
 		revisar("la materia "+m.Nombre, m.Validar())
@@ -80,6 +96,14 @@ func verificarHorarios(datos *store.Datos, hoy domain.Date, cfg domain.Configura
 	nombresDeAula := make(map[string]string, len(datos.Aulas))
 	for _, a := range datos.Aulas {
 		nombresDeAula[a.ID] = a.Nombre
+	}
+	nombresDeSede := make(map[string]string, len(datos.Sedes))
+	for _, s := range datos.Sedes {
+		nombresDeSede[s.ID] = s.Nombre
+	}
+	disponibilidadDe := make(map[string][]domain.Disponibilidad, len(datos.Profesores))
+	for _, d := range datos.Disponibilidad {
+		disponibilidadDe[d.ProfesorID] = append(disponibilidadDe[d.ProfesorID], d)
 	}
 
 	// clase es un bloque con su ciclo y su grupo, listo para compararse.
@@ -170,6 +194,23 @@ func verificarHorarios(datos *store.Datos, hoy domain.Date, cfg domain.Configura
 			}
 		}
 		avisosTraslado += len(vistos)
+
+		// Con disponibilidad capturada, lo que tiene asignado en los ciclos que
+		// siguen vigentes tiene que caber en ella, en la sede de cada grupo. La
+		// de los ciclos terminados es historial: no se revisa.
+		if disponibilidad := scheduling.NuevaDisponibilidad(disponibilidadDe[id]); len(disponibilidad) > 0 {
+			for _, c := range lista {
+				if scheduling.EstadoCiclo(c.ciclo, hoy) == domain.CicloFinalizado {
+					continue
+				}
+				if disponibilidad.Cubre(c.SedeID, c.Bloque.DiaSemana, c.Bloque.InicioMin, scheduling.Fin(c.Bloque)) {
+					continue
+				}
+				problemas = append(problemas, fmt.Sprintf("%s tiene una clase fuera de su disponibilidad en %s: «%s», %s de %s a %s",
+					nombres[id], nombresDeSede[c.SedeID], c.GrupoNombre,
+					strings.ToLower(scheduling.NombreDia(c.Bloque.DiaSemana)), domain.FormatearMinutos(c.Bloque.InicioMin), domain.FormatearMinutos(scheduling.Fin(c.Bloque))))
+			}
+		}
 	}
 	return avisosTraslado, problemas
 }

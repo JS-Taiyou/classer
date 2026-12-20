@@ -41,7 +41,7 @@ func tiendaDePrueba(t *testing.T) *Store {
 
 	// En orden inverso para no violar las claves foráneas.
 	if err := st.db.Migrator().DropTable(
-		"bloques_horario", "grupos", "ciclos", "materias", "profesores", "aulas", "sedes", "configuracion", "migraciones_esquema",
+		"bloques_horario", "grupos", "disponibilidad", "ciclos", "materias", "profesores", "aulas", "sedes", "configuracion", "migraciones_esquema",
 	); err != nil {
 		t.Fatalf("DropTable() error = %v", err)
 	}
@@ -67,7 +67,7 @@ func TestMigrarCreaElEsquemaCompleto(t *testing.T) {
 	st := tiendaDePrueba(t)
 	ctx := context.Background()
 
-	for _, tabla := range []string{"sedes", "aulas", "profesores", "materias", "ciclos", "grupos", "bloques_horario", "configuracion"} {
+	for _, tabla := range []string{"sedes", "aulas", "profesores", "disponibilidad", "materias", "ciclos", "grupos", "bloques_horario", "configuracion"} {
 		if !st.db.Migrator().HasTable(tabla) {
 			t.Errorf("falta la tabla %s", tabla)
 		}
@@ -77,6 +77,7 @@ func TestMigrarCreaElEsquemaCompleto(t *testing.T) {
 		"aulas":           {"chk_aulas_capacidad"},
 		"ciclos":          {"chk_ciclos_fechas"},
 		"bloques_horario": {"chk_bloques_dia", "chk_bloques_inicio", "chk_bloques_duracion", "chk_bloques_descanso", "chk_bloques_fin", "chk_bloques_regla_descanso", "chk_bloques_aula"},
+		"disponibilidad":  {"chk_disponibilidad_dia", "chk_disponibilidad_inicio", "chk_disponibilidad_fin"},
 		"configuracion":   {"chk_configuracion_horas", "chk_configuracion_margen"},
 	}
 	for tabla, nombres := range restricciones {
@@ -89,6 +90,8 @@ func TestMigrarCreaElEsquemaCompleto(t *testing.T) {
 
 	clavesForaneas := [][2]string{
 		{"aulas", "fk_aulas_sede"},
+		{"disponibilidad", "fk_disponibilidad_profesor"},
+		{"disponibilidad", "fk_disponibilidad_sede"},
 		{"grupos", "fk_grupos_sede"},
 		{"grupos", "fk_grupos_ciclo"},
 		{"grupos", "fk_grupos_materia"},
@@ -107,8 +110,29 @@ func TestMigrarCreaElEsquemaCompleto(t *testing.T) {
 			t.Fatalf("segunda Migrar() error = %v", err)
 		}
 		var conteo int64
-		if err := st.db.Table("migraciones_esquema").Count(&conteo).Error; err != nil || conteo != 1 {
-			t.Errorf("migraciones aplicadas = %d (err %v), se esperaba 1", conteo, err)
+		if err := st.db.Table("migraciones_esquema").Count(&conteo).Error; err != nil || conteo != int64(len(migraciones)) {
+			t.Errorf("migraciones aplicadas = %d (err %v), se esperaban %d", conteo, err, len(migraciones))
+		}
+	})
+
+	t.Run("una base que ya existía recibe la tabla con la migración nueva", func(t *testing.T) {
+		// Se simula una base que se quedó en la migración inicial: sin la tabla
+		// y con la migración de la disponibilidad sin aplicar.
+		if err := st.db.Migrator().DropTable("disponibilidad"); err != nil {
+			t.Fatalf("DropTable(disponibilidad) error = %v", err)
+		}
+		if err := st.db.Exec("DELETE FROM migraciones_esquema WHERE id = ?", "202612190001_disponibilidad").Error; err != nil {
+			t.Fatalf("borrar la migración de la prueba: %v", err)
+		}
+		if err := st.Migrar(); err != nil {
+			t.Fatalf("Migrar() sobre una base que ya existía error = %v", err)
+		}
+		if !st.db.Migrator().HasTable("disponibilidad") || !st.db.Migrator().HasConstraint("disponibilidad", "fk_disponibilidad_profesor") {
+			t.Error("la migración nueva no creó la tabla de disponibilidad en una base que ya existía")
+		}
+		var conteo int64
+		if err := st.db.Table("migraciones_esquema").Count(&conteo).Error; err != nil || conteo != int64(len(migraciones)) {
+			t.Errorf("migraciones aplicadas = %d (err %v), se esperaban %d", conteo, err, len(migraciones))
 		}
 	})
 

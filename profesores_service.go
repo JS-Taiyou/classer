@@ -51,6 +51,9 @@ type ProfesorEnLista struct {
 	// horas son las del último ciclo terminado.
 	DeUltimoCiclo bool     `json:"deUltimoCiclo"`
 	Sedes         []string `json:"sedes"`
+	// SedesDisponibles son las sedes en las que tiene disponibilidad capturada,
+	// por identificador. Vacía si no la tiene: entonces puede en cualquiera.
+	SedesDisponibles []string `json:"sedesDisponibles"`
 }
 
 // FichaDeProfesor es el detalle de un profesor: sus datos, su carga semanal,
@@ -92,15 +95,24 @@ func (s *ProfesoresService) Listar(ctx context.Context, texto string) ([]Profeso
 			porProfesor[grupo.Profesor.ID] = append(porProfesor[grupo.Profesor.ID], grupo)
 		}
 	}
+	disponibles, err := st.SedesConDisponibilidad(ctx, ids)
+	if err != nil {
+		return nil, errorAPI(err)
+	}
 	hoy := domain.Hoy()
 	lista := make([]ProfesorEnLista, 0, len(profesores))
 	for _, profesor := range profesores {
 		carga := scheduling.CargaDelProfesor(porProfesor[profesor.ID], hoy)
+		sedesDisponibles := disponibles[profesor.ID]
+		if sedesDisponibles == nil {
+			sedesDisponibles = []string{}
+		}
 		lista = append(lista, ProfesorEnLista{
-			Profesor:      profesor,
-			HorasMin:      carga.Minutos,
-			DeUltimoCiclo: carga.DeUltimoCiclo,
-			Sedes:         carga.Sedes,
+			Profesor:         profesor,
+			HorasMin:         carga.Minutos,
+			DeUltimoCiclo:    carga.DeUltimoCiclo,
+			Sedes:            carga.Sedes,
+			SedesDisponibles: sedesDisponibles,
 		})
 	}
 	return lista, nil

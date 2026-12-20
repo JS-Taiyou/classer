@@ -28,8 +28,13 @@ interface DatosDelGrupoProps {
   cicloElegido: boolean
   nombre: string
   notas: string
-  // errores son los que devolvió el backend al guardar, por campo.
+  // errores son los que devolvió el backend al guardar, por campo, más los de
+  // la revisión en vivo que no son de una clase (el profesor no puede en esta sede).
   errores: Record<string, string>
+  // sedeId es la del grupo y cicloTerminado, si su ciclo ya acabó: juntos dice
+  // cuándo conviene avisar, en cada profesor, de que no puede dar clase aquí.
+  sedeId: string
+  cicloTerminado: boolean
   // alCambiar recibe el dato nuevo; con profesorId vacío, que queda sin profesor.
   alCambiar: (campo: CampoDeDatos, valor: string) => void
   alAlternarCicloElegido: () => void
@@ -50,6 +55,8 @@ export function DatosDelGrupo({
   nombre,
   notas,
   errores,
+  sedeId,
+  cicloTerminado,
   alCambiar,
   alAlternarCicloElegido,
   alCrearCiclo,
@@ -59,6 +66,15 @@ export function DatosDelGrupo({
     { value: SIN_PROFESOR, label: "Sin asignar" },
     ...profesores.map((p) => ({ value: p.profesor.id, label: `${p.profesor.nombres} ${p.profesor.apellidos}` })),
   ]
+  // Quien tiene disponibilidad capturada y no incluye esta sede: se avisa en su
+  // opción, para no elegirlo por descuido. En un ciclo terminado no importa.
+  const sinDisponibilidadAqui = new Set(
+    cicloTerminado
+      ? []
+      : profesores
+          .filter((p) => (p.sedesDisponibles?.length ?? 0) > 0 && !p.sedesDisponibles?.includes(sedeId))
+          .map((p) => p.profesor.id),
+  )
   const opcionesCiclos = ciclos.map((c) => ({ value: c.ciclo.id, label: `${c.ciclo.nombre} · ${etiquetaEstado(c.estado)}` }))
   const cicloActual = ciclos.find((c) => c.ciclo.id === cicloId)
 
@@ -113,6 +129,7 @@ export function DatosDelGrupo({
                     {opcionesProfesores.map((opcion) => (
                       <SelectItem key={opcion.value} value={opcion.value}>
                         {opcion.label}
+                        {sinDisponibilidadAqui.has(opcion.value) ? <span className="text-muted-foreground">sin disponibilidad en esta sede</span> : null}
                       </SelectItem>
                     ))}
                   </SelectGroup>

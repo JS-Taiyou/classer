@@ -40,17 +40,23 @@ groups belong to terms, and past terms are preserved.
   weekly schedule: weekdays, duration, breaks and classroom (or remote
   classes), day by day. Its name is suggested from the subject.
 - **Live review.** While you type, Classer marks in red what blocks saving
-  —a clash with another class of the teacher, going over the hourly cap— and in
-  amber what only warns: an occupied classroom or two back-to-back classes on
-  different campuses. The warning shows up next to the class that causes it.
+  —a clash with another class of the teacher, a class outside their
+  availability, going over the hourly cap— and in amber what only warns: an
+  occupied classroom or two back-to-back classes on different campuses. The
+  warning shows up next to the class that causes it.
+- **Teacher availability.** Optional: which campuses, weekdays and hours a
+  teacher can work, entered per campus on their profile. The same hours may be
+  repeated on several campuses, but only the combinations the availability
+  allows on that weekday and that campus are valid. Without it, the teacher can
+  work on any campus at any hour.
 - **Unresolved clashes.** Changing a term's dates is blocked if it makes
   classes overlap. If you know you will fix it later, you accept it and Classer
   keeps reminding you until you do.
 - **Weekly calendar.** Monday to Sunday, colored by subject, teacher or campus,
   with filters by term, campus, subject and teacher. Clashing classes are
   painted in red, each next to the one it competes with.
-- **Teacher profile.** Their hours per week, their campuses, their groups by
-  term and their calendar.
+- **Teacher profile.** Their hours per week, their campuses, their
+  availability, their groups by term and their calendar.
 - **Advanced search.** Combines campus, subject, teacher, term, weekday,
   classroom, modality, start time and weekly hours, and sends the results to
   the calendar.
@@ -106,7 +112,8 @@ TypeScript there is only geometry and text, in pure functions.
 
 - **A pure scheduling core.** `internal/scheduling` touches neither the
   database nor the UI: overlaps with breaks, conflicts between overlapping
-  terms, the hourly cap and saved collisions are covered with table tests.
+  terms, the hourly cap, saved collisions and per-campus availability are
+  covered with table tests.
 - **Two reviews, and the server's is the one that counts.** The live review
   waits 250 ms between changes and discards what arrives late; on save, the
   backend **repeats the review inside the transaction**, so the UI never

@@ -76,6 +76,7 @@ otra.
 | `ciclos` | `nombre`, `duracion`, `fecha_inicio`, `fecha_fin` | `nombre` único; fin ≥ inicio |
 | `grupos` | `sede_id`, `ciclo_id`, `materia_id`, `profesor_id`, `nombre`, `notas` | FKs; `nombre` único por ciclo y sede; `profesor_id` admite nulo |
 | `bloques_horario` | `grupo_id`, `dia_semana`, `inicio_min`, `duracion_min`, `descanso_min`, `descanso_en_min`, `modalidad`, `aula_id` | FKs; CHECKs de §5 |
+| `disponibilidad` | `profesor_id`, `sede_id`, `dia_semana`, `inicio_min`, `fin_min` | FKs a `profesores` y `sedes`, con borrado en cascada; única por profesor, sede, día y tramo (§7.2); CHECKs de rangos |
 
 Además: `id` (UUID v7 en texto), `created_at` y `updated_at` en todas.
 
@@ -269,6 +270,56 @@ Miércoles 7:00 – 9:00
 Matemáticas I · Sede Norte
 ```
 
+### 7.2 Disponibilidad del profesor
+
+Cada profesor puede declarar **en qué sedes, días y horarios puede dar clase**.
+Se capta en su ficha (§9.4), **por sede**: de cada sede, una lista de franjas
+con sus días de la semana y un tramo de horas. Es semanal, sin fechas: vale
+para cualquier ciclo.
+
+**Es opcional.** Un profesor sin disponibilidad capturada puede dar clase en
+cualquier sede y a cualquier hora; para él nada cambia.
+
+Con disponibilidad capturada, **un grupo tiene que caber en ella**, y
+**bloquea guardar**:
+
+- **La sede del grupo** tiene que ser una de las sedes donde el profesor tiene
+  al menos una franja. Si no, el error es del grupo, no de una clase: se le
+  asignó una sede en la que no puede dar clase.
+- **Cada clase** tiene que caber entera —descanso incluido— en la
+  disponibilidad de **ese día** en **la sede del grupo**.
+
+Lo de una sede no tiene nada que ver con lo de otra:
+
+- **Puede haber traslapes.** Un profesor puede decir que trabaja de lunes a
+  viernes de 7:00 a 10:00 en dos sedes. Es válido, y la clase que se le asigne
+  decide en cuál: una clase solo cuenta con la disponibilidad de la sede de su
+  grupo.
+- **Los cruces no son libres.** Que pueda los lunes y los martes, y que pueda
+  en dos sedes, no significa que cualquier combinación valga: solo las que su
+  disponibilidad admite a la vez en día y en sede. Si puede en Centro los
+  lunes y en Del Valle los martes, el lunes en Del Valle no vale.
+
+Varias franjas del mismo día en la misma sede **se suman**: las que se tocan o
+se pisan se funden en el tiempo disponible, así que una clase puede abarcar dos
+franjas pegadas. Lo que importa es el tiempo disponible, no cómo se capturó.
+
+Los **ciclos terminados son historial**: no se exige disponibilidad a sus
+grupos ni cuentan al cambiarla.
+
+**Cambiar la disponibilidad.** Al guardar se reemplaza toda la del profesor.
+Si con la nueva algún grupo suyo de un **ciclo que no ha terminado** quedara
+con una clase fuera, **no se guarda nada** y el diálogo nombra cada grupo que
+lo impide, con su sede y sus clases. Así nunca hay datos que contradigan la
+disponibilidad: se corrige antes el horario de esos grupos o se amplia la
+disponibilidad.
+
+Lo demás sigue igual: las colisiones (§7), el máximo de horas y los traslados
+se revisan con o sin disponibilidad.
+
+Está en `scheduling.FueraDeDisponibilidad` (al revisar un horario) y
+`scheduling.GruposFueraDeDisponibilidad` (al cambiar la disponibilidad).
+
 ## 8. Horas por semana
 
 - Son **horas de clase**, sin descansos.
@@ -323,11 +374,24 @@ conexión usa el tema guardado, aunque ahí no se ofrece el control.
 3. **Horario:** el editor de §5.1, con la vista previa y las colisiones.
 4. **Aula:** global o por día.
 
+**La disponibilidad del profesor** (§7.2) se revisa en vivo como lo demás:
+
+- En el selector de profesor, quien tiene disponibilidad capturada y no
+  incluye esta sede se distingue con «sin disponibilidad en esta sede». Si se
+  elige, el error aparece bajo el selector y la revisión lleva a su ficha para
+  capturarla.
+- Una clase de un día o a una hora en que el profesor no puede se marca en
+  rojo, como una colisión, y el motivo dice cuándo sí puede ese día en esa
+  sede.
+- La vista previa sombrea las horas en que el profesor puede en la sede del
+  grupo.
+
 Guardar queda deshabilitado mientras haya una colisión de profesor, una clase
-inválida o el profesor quede por encima de su máximo de horas, y junto a los
-botones se dice por qué. El aula ocupada y los traslados solo avisan y no
-impiden guardar. Al guardar manda el backend: si hay traslados sin confirmar,
-pide confirmar y luego guarda.
+inválida o fuera de su disponibilidad, un profesor que no puede en esta sede,
+o el profesor quede por encima de su máximo de horas, y junto a los botones se
+dice por qué. El aula ocupada y los traslados solo avisan y no impiden
+guardar. Al guardar manda el backend: si hay traslados sin confirmar, pide
+confirmar y luego guarda.
 
 ### 9.4 Profesores
 
@@ -337,10 +401,18 @@ salvo los teléfonos.
 
 - Lista de tarjetas: nombre, **horas por semana** y las sedes donde imparte.
 - Al abrir: sus datos, las horas por semana con su desglose por materia, las
-  sedes y sus grupos de los ciclos que no han terminado, agrupados por ciclo;
-  y su **calendario semanal coloreado por materia** (§11), con la leyenda de
-  horas por materia, un selector de ciclo y los botones **Exportar a Excel**
-  (§9.9) y **Ver en el calendario**.
+  sedes, su **disponibilidad**, sus grupos de los ciclos que no han terminado,
+  agrupados por ciclo; y su **calendario semanal coloreado por materia** (§11),
+  con la leyenda de horas por materia, un selector de ciclo y los botones
+  **Exportar a Excel** (§9.9) y **Ver en el calendario**.
+- **Disponibilidad** (§7.2): una tarjeta lista, por sede, sus franjas —«Lun y
+  Mié · 10:00 – 13:00»—. Sin ninguna dice que puede en cualquier sede y a
+  cualquier hora. **Capturar disponibilidad** (o **Editar disponibilidad**)
+  abre un diálogo con una fila por franja: sede, días y hora de inicio y de
+  fin, con **Agregar horario**. Puede repetirse una misma hora en varias
+  sedes. Al guardar se reemplaza todo; sin filas, el profesor queda sin
+  restricciones. Si con lo capturado algún grupo de un ciclo que no ha
+  terminado quedara fuera, no se guarda y el diálogo los nombra.
 - Si tiene **colisiones sin resolver** (§7), la ficha lo dice arriba, en rojo,
   con cada choque y sus clases (§9.10).
 
@@ -628,6 +700,27 @@ Además de lo previsto:
 - La tabla de grupos de la lista global ensanchaba la ventana en un monitor
   común; ahora se desplaza por dentro, como todas las tablas anchas.
 
+### H5 — Disponibilidad del profesor ✓ hecho
+
+- Captura por sede en la ficha del profesor (§9.4), en la tabla
+  `disponibilidad`.
+- La regla de §7.2 al abrir o editar un grupo y al cambiar de profesor.
+- Aceptación: quien no la tiene capturada puede en cualquier sede y a cualquier
+  hora; con ella, un grupo suyo en otra sede no se guarda (error en el
+  profesor), ni una clase de un día o a una hora en que no puede (error en la
+  clase, que dice cuándo sí); dos franjas pegadas del mismo día suman; lo que
+  puede en otra sede no cuenta; un grupo de un ciclo terminado se libra; con
+  disponibilidad capturada las colisiones y los traslados siguen revisándose;
+  y capturar una disponibilidad que deja fuera a un grupo de un ciclo sin
+  terminar no guarda nada y nombra a los grupos.
+
+Además de lo previsto:
+
+- La lista de profesores dice en qué sedes tiene disponibilidad cada uno, para
+  distinguirlos al elegir profesor en un grupo.
+- La vista previa del editor sombrea las horas en que el profesor puede en la
+  sede del grupo.
+
 ## 13. Roadmap posterior
 
 En orden sugerido:
@@ -639,8 +732,7 @@ En orden sugerido:
 5. Varios profesores por grupo.
 6. Feriados y excepciones puntuales.
 7. Periodicidad quincenal.
-8. Disponibilidad del profesor y un máximo de horas distinto por profesor (hoy
-   el máximo es global).
+8. Un máximo de horas distinto por profesor (hoy el máximo es global).
 9. Capacidad del grupo contra capacidad del aula.
 10. Sugerencias automáticas de horario.
 11. Más reportes: exportar a CSV, y otros formatos además del Excel por ciclo.
@@ -673,7 +765,9 @@ cinco materias, cinco ciclos, veinte grupos y sus bloques.
 - Ejercita cada regla: un profesor en dos sedes, un grupo mixto, clases con
   descanso, duraciones distintas por día, dos reuniones en un día, un profesor
   justo en su máximo de horas, dos casos de clases pegadas en sedes distintas y
-  un grupo sin profesor.
+  un grupo sin profesor. En la disponibilidad (§7.2): tres profesores sin
+  capturarla, uno que solo puede en una sede, uno que puede a la misma hora en
+  dos y una que el mismo día puede en una sede y no en otra.
 - **Se comprueba solo antes de escribir**, con las mismas reglas que aplicará
   la aplicación. Si alguna cambia y el seed deja de ser válido, no se carga.
 - No sobrescribe: si la base ya tiene datos, hay que añadir `-reemplazar`.
@@ -695,17 +789,20 @@ HTTP en JSON en `http://localhost:8080/api/v1`, para operarla desde scripts y
 agentes. La referencia completa está en [`docs/API.md`](API.md).
 
 - **Hace lo que hace la interfaz**, llamando a los mismos servicios: altas,
-  cambios y borrados de cada entidad, grupos con su horario y su revisión,
-  calendario, búsqueda avanzada, Excel, ajustes y vaciar la base.
+  cambios y borrados de cada entidad, la disponibilidad de cada profesor,
+  grupos con su horario y su revisión, calendario, búsqueda avanzada, Excel,
+  ajustes y vaciar la base.
 - **Solo responde a la propia máquina.** Exige que la petición venga de bucle
   invertido y con `localhost` o `127.0.0.1` como anfitrión. No hay
   contraseñas: eso es lo que la mantiene local.
 - **Estricta con lo que recibe.** Cuerpos en JSON nada más; un campo
   desconocido es un error y no se ignora.
 - **Los errores piden lo mismo que la interfaz.** Un horario que pisa una
-  clase del profesor no se guarda; uno con clases en sedes distintas muy
-  seguidas se guarda al repetir la petición con `confirmarTraslado`; unas
-  fechas de ciclo que dejan clases pisándose, con `aceptarColisiones`.
+  clase del profesor, o que cae fuera de su disponibilidad, no se guarda; una
+  disponibilidad que deja grupos fuera tampoco; uno con clases en sedes
+  distintas muy seguidas se guarda al repetir la petición con
+  `confirmarTraslado`; unas fechas de ciclo que dejan clases pisándose, con
+  `aceptarColisiones`.
 - **Vaciar exige la palabra.** `POST /datos/vaciar` pide
   `{"confirmacion": "borrar"}`: el agente no se lo puede saltar.
 - No existe en la aplicación de escritorio.

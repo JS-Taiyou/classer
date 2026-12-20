@@ -1,6 +1,6 @@
 ---
 name: classer-api
-description: Operate Classer's data through its local JSON API — create, read, edit and delete campuses (sedes), classrooms (aulas), teachers (profesores), subjects (materias), terms (ciclos) and groups with their weekly schedules, plus the schedule review, the calendar, the advanced search, Excel exports, the global settings and emptying the database. Use when an agent has to read or change Classer's data from a shell or a script (curl, Python), when the user asks to fill, migrate, clean or inspect that data programmatically, or mentions the Classer API, /api/v1, or Classer in server mode. También para «la API de Classer», «llenar la base», «cargar datos reales», «vaciar la base» o operar Classer de forma agéntica.
+description: Operate Classer's data through its local JSON API — create, read, edit and delete campuses (sedes), classrooms (aulas), teachers (profesores) with their availability, subjects (materias), terms (ciclos) and groups with their weekly schedules, plus the schedule review, the calendar, the advanced search, Excel exports, the global settings and emptying the database. Use when an agent has to read or change Classer's data from a shell or a script (curl, Python), when the user asks to fill, migrate, clean or inspect that data programmatically, or mentions the Classer API, /api/v1, or Classer in server mode. También para «la API de Classer», «llenar la base», «cargar datos reales», «vaciar la base» o operar Classer de forma agéntica.
 ---
 
 # API local de Classer
@@ -54,11 +54,11 @@ Todo error llega como `{"error": {"tipo": "…", "mensaje": "…", …}}`.
 
 | Estado y tipo | Qué hacer |
 |---|---|
-| `422 validacion` | Corrige los campos de `errores` (`campo` y `mensaje`). |
+| `422 validacion` | Corrige los campos de `errores` (`campo` y `mensaje`). En `POST /grupos`, un error en `profesorId` o en `bloques.N.*` puede ser la disponibilidad del profesor: la sede no es de las suyas, o la clase cae fuera de lo que puede. |
 | `422 referenciaInvalida` | Un `id` de la petición no existe: pide primero las listas y usa los ids reales. |
 | `409 duplicado` | Ya hay otro con el mismo nombre, RFC, correo o código. |
 | `409 enUso` | No se puede borrar: `uso` trae el conteo por tabla. Borra primero lo que lo usa, o pregunta. `GET …/{id}/dependencias` lo consulta sin borrar nada. |
-| `409 conflicto` | El horario pisa una clase del profesor o se pasa de su máximo. Corrige el horario con la `revision` del error: **no se puede forzar**. |
+| `409 conflicto` | El horario pisa una clase del profesor o se pasa de su máximo. Corrige el horario con la `revision` del error: **no se puede forzar**. Al guardar una disponibilidad, es que dejaría a un grupo fuera: `errores` nombra cada uno. |
 | `409 confirmacion` | Repite la misma petición con `"confirmarTraslado": true`. |
 | `409 colisiones` | Solo al cambiar las fechas de un ciclo. Repite con `"aceptarColisiones": true`, y avisa de que queda registrada en `GET /grupos/colisiones`. |
 | `503 sinConexion` | No hay base configurada o no responde. |
@@ -79,6 +79,31 @@ tiene profesor y aula— que existan:
 6. `POST /grupos` con el mismo cuerpo.
 
 Para borrar, al revés: grupos, ciclos, materias, profesores, aulas y sedes.
+Al borrar un profesor se lleva su disponibilidad.
+
+## La disponibilidad de un profesor
+
+Opcional. Sin ella, el profesor puede dar clase en cualquier sede y a cualquier
+hora; `GET /profesores` lo dice en `sedesDisponibles` (vacía si no la tiene).
+Si el usuario da los horarios de un profesor, captúralos **antes** de abrirle
+grupos:
+
+```sh
+curl -X PUT http://localhost:8080/api/v1/profesores/<id>/disponibilidad -H "Content-Type: application/json" -d '{
+  "franjas": [
+    {"sedeId": "<id>", "dias": [1, 2, 3, 4, 5], "inicioMin": 420, "finMin": 600},
+    {"sedeId": "<otro id>", "dias": [1, 3], "inicioMin": 600, "finMin": 720}
+  ]}'
+```
+
+- Cada franja es una sede, unos días y un tramo, y puede repetirse la misma
+  hora en varias sedes. El `PUT` reemplaza toda la disponibilidad.
+- Con disponibilidad capturada, un grupo suyo tiene que caber en la de **la
+  sede del grupo**: que pueda el martes y pueda en Del Valle no significa que
+  pueda el martes en Del Valle.
+- Si la nueva dejara a un grupo de un ciclo sin terminar fuera, responde
+  `409 conflicto` sin guardar nada. No lo fuerces: corrige esos grupos o
+  amplia la disponibilidad.
 
 ## Abrir un grupo con horario
 

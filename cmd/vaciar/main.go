@@ -29,6 +29,7 @@ var nombres = [...]struct{ tabla, singular, plural string }{
 	{"sedes", "sede", "sedes"},
 	{"aulas", "aula", "aulas"},
 	{"profesores", "profesor", "profesores"},
+	{"disponibilidad", "franja de disponibilidad", "franjas de disponibilidad"},
 	{"materias", "materia", "materias"},
 	{"ciclos", "ciclo", "ciclos"},
 	{"grupos", "grupo", "grupos"},

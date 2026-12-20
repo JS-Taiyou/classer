@@ -1,4 +1,5 @@
 import { CircleCheckIcon, Loader2Icon } from "lucide-react"
+import { Link } from "react-router"
 import type { RevisionEnVivo } from "@/lib/api"
 import { formatearDuracion } from "@/lib/horario"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -9,8 +10,10 @@ interface RevisionDelHorarioProps {
   revisado: RevisionEnVivo | null
   // maximoHoras, de los ajustes globales, se muestra mientras la revisión no trae el suyo.
   maximoHoras: number
-  // conProfesor apaga lo que solo aplica a un grupo con profesor.
+  // conProfesor apaga lo que solo aplica a un grupo con profesor; profesorId es
+  // el suyo, para llevar a su ficha cuando el problema es su disponibilidad.
   conProfesor: boolean
+  profesorId: string
   revisando: boolean
   // bloquea dice si la revisión impide guardar.
   bloquea: boolean
@@ -22,11 +25,13 @@ interface RevisionDelHorarioProps {
 // RevisionDelHorario es la tarjeta lateral con lo que dijo el backend sobre el
 // horario: lo que impide guardar, en rojo; lo que solo avisa; y, si no hay
 // nada, la confirmación de que se puede guardar.
-export function RevisionDelHorario({ revisado, maximoHoras, conProfesor, revisando, bloquea, faltanDatos, motivo }: RevisionDelHorarioProps) {
+export function RevisionDelHorario({ revisado, maximoHoras, conProfesor, profesorId, revisando, bloquea, faltanDatos, motivo }: RevisionDelHorarioProps) {
   const revision = revisado?.revision ?? null
   const choques = revision?.conflictos ?? []
   // Un choque es interno cuando es entre dos clases de este mismo grupo.
   const choquesInternos = choques.some((c) => c.con.grupoId === "")
+  // La sede del grupo no está entre las del profesor: es un error del grupo, no de una clase.
+  const fueraDeSede = revision?.errores?.find((e) => e.campo === "profesorId")
   const traslados = revision?.traslados?.length ?? 0
   const aulasOcupadas = revision?.avisosAula?.length ?? 0
   const hayAvisos = Boolean(revision?.excesoDeHoras) || traslados + aulasOcupadas > 0
@@ -51,6 +56,25 @@ export function RevisionDelHorario({ revisado, maximoHoras, conProfesor, revisan
             <AlertDescription>
               El profesor quedaría con {formatearDuracion(revision.excesoDeHoras.totalMin)} de clase por semana y el máximo es{" "}
               {formatearDuracion(revision.excesoDeHoras.maximoMin)}.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {fueraDeSede ? (
+          <Alert variant="destructive">
+            <AlertTitle>El profesor no puede dar clase en esta sede</AlertTitle>
+            <AlertDescription>
+              {profesorId ? (
+                <>
+                  Su disponibilidad no incluye esta sede. Elige otro profesor o{" "}
+                  <Link to={`/profesores/${profesorId}`} className="font-medium underline underline-offset-3">
+                    captura su disponibilidad
+                  </Link>
+                  .
+                </>
+              ) : (
+                fueraDeSede.mensaje
+              )}
             </AlertDescription>
           </Alert>
         ) : null}

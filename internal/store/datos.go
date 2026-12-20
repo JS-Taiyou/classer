@@ -13,18 +13,19 @@ import (
 // Datos reúne todas las filas de una base. Sirve para cargar datos de
 // demostración de una sola vez.
 type Datos struct {
-	Sedes      []domain.Sede
-	Aulas      []domain.Aula
-	Profesores []domain.Profesor
-	Materias   []domain.Materia
-	Ciclos     []domain.Ciclo
-	Grupos     []domain.Grupo
-	Bloques    []domain.BloqueHorario
+	Sedes          []domain.Sede
+	Aulas          []domain.Aula
+	Profesores     []domain.Profesor
+	Disponibilidad []domain.Disponibilidad
+	Materias       []domain.Materia
+	Ciclos         []domain.Ciclo
+	Grupos         []domain.Grupo
+	Bloques        []domain.BloqueHorario
 }
 
 // tablasDeDatos son las tablas con datos de la institución, en el orden en que
 // se vacían: primero las que refieren a otras, para no violar las claves foráneas.
-var tablasDeDatos = [...]string{"bloques_horario", "grupos", "ciclos", "materias", "profesores", "aulas", "sedes"}
+var tablasDeDatos = [...]string{"bloques_horario", "grupos", "disponibilidad", "ciclos", "materias", "profesores", "aulas", "sedes"}
 
 // HayDatos indica si la base ya tiene sedes, profesores, materias o ciclos.
 func (s *Store) HayDatos(ctx context.Context) (bool, error) {
@@ -101,7 +102,7 @@ func (s *Store) CargarDatos(ctx context.Context, datos *Datos) error {
 			}
 		}
 		for _, lista := range []any{
-			&datos.Sedes, &datos.Aulas, &datos.Profesores, &datos.Materias,
+			&datos.Sedes, &datos.Aulas, &datos.Profesores, &datos.Disponibilidad, &datos.Materias,
 			&datos.Ciclos, &datos.Grupos, &datos.Bloques,
 		} {
 			if err := insertar(tx, lista); err != nil {

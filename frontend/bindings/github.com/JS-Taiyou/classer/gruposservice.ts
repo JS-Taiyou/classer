@@ -41,10 +41,10 @@ export function ColisionesSinResolver(): $CancellablePromise<scheduling$0.Colisi
 }
 
 /**
- * Crear guarda un grupo nuevo con su horario. El backend es la autoridad: si el
- * horario pisa una clase del profesor o se pasa de su máximo de horas, no se
- * guarda; si deja dos clases en sedes distintas demasiado seguidas, exige
- * confirmación.
+ * Crear guarda un grupo nuevo con su horario. El backend es la autoridad: si
+ * el horario pisa una clase del profesor, cae fuera de su disponibilidad o se
+ * pasa de su máximo de horas, no se guarda; si deja dos clases en sedes
+ * distintas demasiado seguidas, exige confirmación.
  */
 export function Crear(entrada: $models.GrupoEntrada): $CancellablePromise<domain$0.GrupoDetalle> {
     return $Call.ByID(2500387790, entrada);

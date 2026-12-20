@@ -19,8 +19,8 @@ import (
 var migraciones = []*gormigrate.Migration{
 	{
 		ID: "202612180001_esquema_inicial",
-		// Crea las ocho tablas con sus claves foráneas, índices y
-		// restricciones CHECK declaradas en los modelos.
+		// Crea las tablas con sus claves foráneas, índices y restricciones
+		// CHECK declaradas en los modelos (ver domain.Modelos).
 		Migrate: func(tx *gorm.DB) error {
 			if err := tx.AutoMigrate(domain.Modelos()...); err != nil {
 				return err
@@ -35,8 +35,20 @@ var migraciones = []*gormigrate.Migration{
 		Rollback: func(tx *gorm.DB) error {
 			// En orden inverso para no violar las claves foráneas.
 			return tx.Migrator().DropTable(
-				"bloques_horario", "grupos", "ciclos", "materias", "profesores", "aulas", "sedes", "configuracion",
+				"bloques_horario", "grupos", "ciclos", "materias", "disponibilidad", "profesores", "aulas", "sedes", "configuracion",
 			)
+		},
+	},
+	{
+		ID: "202612190001_disponibilidad",
+		// La disponibilidad de cada profesor: en qué sedes y horarios puede
+		// dar clase. En una base nueva ya la creó la migración inicial, que usa
+		// domain.Modelos; esta la crea en las bases que ya existían.
+		Migrate: func(tx *gorm.DB) error {
+			return tx.AutoMigrate(&domain.Disponibilidad{})
+		},
+		Rollback: func(tx *gorm.DB) error {
+			return tx.Migrator().DropTable("disponibilidad")
 		},
 	},
 }

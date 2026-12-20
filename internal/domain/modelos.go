@@ -347,6 +347,6 @@ func (BloqueHorario) TableName() string { return "bloques_horario" }
 // Modelos lista todos los modelos persistidos.
 func Modelos() []any {
 	return []any{
-		&Sede{}, &Aula{}, &Profesor{}, &Materia{}, &Ciclo{}, &Grupo{}, &BloqueHorario{}, &Configuracion{},
+		&Sede{}, &Aula{}, &Profesor{}, &Disponibilidad{}, &Materia{}, &Ciclo{}, &Grupo{}, &BloqueHorario{}, &Configuracion{},
 	}
 }

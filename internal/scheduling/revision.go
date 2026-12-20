@@ -24,13 +24,19 @@ type ContextoHorario struct {
 	// MargenEntreSedesMin son los minutos libres mínimos entre dos clases en
 	// sedes distintas; con 0 el aviso se apaga.
 	MargenEntreSedesMin int
+	// Disponibilidad es lo que el profesor puede dar clase, por sede (ver
+	// NuevaDisponibilidad). Vacía si no la capturó: entonces no restringe.
+	Disponibilidad Disponibilidad
 }
 
 // Revision es el resultado de revisar el horario de un grupo antes de
 // guardarlo: lo que impide guardarlo y lo que solo requiere atención. Los
 // índices de bloque refieren a la lista candidata tal como se recibió.
 type Revision struct {
-	// Errores son los de cada bloque aislado (reglas de §5 del spec).
+	// Errores son los de cada bloque aislado (reglas de §5 del spec) y los de
+	// las clases que quedan fuera de la disponibilidad del profesor en la sede
+	// del grupo. Si el profesor no puede en esa sede, el error es del campo
+	// profesorId.
 	Errores domain.ErroresValidacion `json:"errores"`
 	// Conflictos son los solapes con clases que el profesor ya tiene en otros
 	// grupos, o entre dos bloques de este mismo grupo. Impiden guardar.
@@ -46,9 +52,9 @@ type Revision struct {
 	Horas ResumenHoras `json:"horas"`
 }
 
-// Bloquea indica si la revisión impide guardar: hay bloques inválidos, el
-// profesor ya tiene clase en ese horario o se pasa de su máximo de horas.
-// Los avisos de aula y de traslado no bloquean.
+// Bloquea indica si la revisión impide guardar: hay bloques inválidos o fuera
+// de la disponibilidad del profesor, el profesor ya tiene clase en ese horario
+// o se pasa de su máximo de horas. Los avisos de aula y de traslado no bloquean.
 func (r Revision) Bloquea() bool {
 	return len(r.Errores) > 0 || len(r.Conflictos) > 0 || r.ExcesoDeHoras != nil
 }
@@ -58,12 +64,17 @@ func (r Revision) Bloquea() bool {
 // interfaz; los índices de los resultados apuntan a esa misma lista.
 //
 // Quien llama ya filtró lo existente: solo los ciclos que se solapan con el
-// del grupo, y sin el propio grupo cuando se está editando.
+// del grupo, y sin el propio grupo cuando se está editando. También decide si
+// la disponibilidad del profesor cuenta: la deja fuera de contexto cuando no.
 func RevisarHorario(candidatos []domain.BloqueHorario, contexto ContextoHorario) Revision {
 	revision := Revision{
-		Errores: ValidarBloques(candidatos),
-		Horas:   HorasSemanales(candidatos),
+		Horas: HorasSemanales(candidatos),
 	}
+
+	// Lo que no depende de otros: cada bloque aislado, y que quepa en lo que el
+	// profesor puede dar clase en la sede del grupo.
+	revision.Errores = ValidarBloques(candidatos)
+	revision.Errores = append(revision.Errores, FueraDeDisponibilidad(candidatos, contexto.SedeID, contexto.Disponibilidad)...)
 
 	// Un choque entre dos bloques del mismo grupo es tan inválido como uno
 	// contra otra clase del profesor.

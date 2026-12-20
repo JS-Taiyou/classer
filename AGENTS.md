@@ -25,6 +25,8 @@ aulas_service.go         AulasService.
 ciclos_service.go        CiclosService: ciclos (alta, edición, borrado) y exporte
                          a Excel.
 profesores_service.go    ProfesoresService: profesores, su carga semanal y ficha.
+disponibilidad_service.go La disponibilidad del profesor: lo que se captura
+                         (DisponibilidadEntrada), leerla y guardarla.
 materias_service.go      MateriasService: materias y sus grupos por ciclo.
 grupos_service.go         GruposService: grupos y horario (revisión en vivo,
                           guardar, borrar) y nombre sugerido.
@@ -56,8 +58,9 @@ internal/
                          semanal de un profesor (resumen.go); la revisión
                          completa de un horario (revision.go), las colisiones
                          ya guardadas (colisiones.go), lo que dibuja el
-                         calendario semanal (calendario.go) y la búsqueda
-                         avanzada (busqueda.go).
+                         calendario semanal (calendario.go), la búsqueda
+                         avanzada (busqueda.go) y la disponibilidad de un
+                         profesor, por sede (disponibilidad.go).
   store/                 Conexión, migraciones versionadas y repositorios.
     storetest/           Reparto de la base de pruebas entre paquetes de test.
   reports/               Archivos exportados: hoy, el Excel de un ciclo.
@@ -77,6 +80,8 @@ frontend/
                          el selector de ciclo.
   src/lib/api.ts         Puerto único hacia el backend.
   src/lib/horario.ts     Estado del editor de horario y sus cambios (puro).
+  src/lib/disponibilidad.ts Las franjas de disponibilidad tal como se capturan,
+                         su revisión y cómo se nombran (puro).
   src/lib/calendario.ts  Cómo se acomoda y se pinta una semana (puro): reparto
                          de las clases que se pisan, rango de horas, colores,
                          textos y la dirección del calendario con sus filtros.
@@ -181,7 +186,15 @@ falla al escribirlo. Sin cerrar la app del usuario:
   `grupos_service_test.go` recorre los criterios de aceptación de H2 contra
   `GruposService`; `calendarios_service_test.go`, los de H3, y crea las
   colisiones como lo haría el usuario: adelantando un ciclo con
-  `AceptarColisiones`.
+  `AceptarColisiones`. Los de H5 están en `disponibilidad_service_test.go`: los
+  grupos con un profesor que tiene disponibilidad, y capturarla y borrarla.
+  Ayudantes de esos tests, en `grupos_service_test.go`: `tipoDeError`,
+  `cuantosGrupos` y `grupoEnLinea`.
+- Varios profesores del seed tienen disponibilidad capturada a propósito
+  (§7.2 del spec). Una prueba de horario que necesite un profesor sin
+  restricciones usa a Bruno o a Felipe; una que necesite otra sede u otro
+  horario para Ana o Carolina, primero cambia su disponibilidad o elige a
+  quien sí pueda.
 - Los de la API (`api_test.go`) parten de `apiDePrueba(t)`: monta la API como
   la sirve el modo servidor y pide con `pedir`, desde `127.0.0.1` y con
   `Host: localhost`. Corren sin el tag `server` porque `conAPI` no depende de
@@ -221,13 +234,13 @@ No metas JSON en `Error()`: es lo que se registra y lo que envuelve `%w`.
 
 | `tipo` | Cuándo | Qué trae |
 |---|---|---|
-| `validacion` | Un campo no pasa | `errores` por campo |
+| `validacion` | Un campo no pasa. También un grupo que no cabe en la disponibilidad del profesor: la sede no es de las suyas (`profesorId`) o una clase cae fuera (`bloques.N.diaSemana` o `bloques.N.inicioMin`) | `errores` por campo |
 | `referenciaInvalida` | Se referencia una fila que no existe, o que no es del lugar esperado (un aula de otra sede) | — |
 | `enUso` | Se borra algo referenciado | `uso` con conteos |
 | `duplicado` | Valor único repetido | — |
 | `noEncontrado` | La fila no existe | — |
 | `sinConexion` | No hay BD o no responde | — |
-| `conflicto` | Un horario no se puede guardar: pisa una clase del profesor (o dos del propio grupo) o deja al profesor por encima de su máximo | `revision` completa |
+| `conflicto` | Un horario no se puede guardar: pisa una clase del profesor (o dos del propio grupo) o deja al profesor por encima de su máximo. También una disponibilidad que dejaría a un grupo de un ciclo sin terminar fuera de ella | `revision` completa; en el segundo caso, un error por grupo en `errores`, todos con campo `franjas` |
 | `confirmacion` | Hay clases en sedes distintas muy seguidas y falta confirmar | `revision`, con los traslados |
 | `colisiones` | Las fechas nuevas de un ciclo dejan clases del mismo profesor pisándose y falta la aceptación del usuario | `colisiones` (ver abajo) |
 | `peticion` | Solo lo produce la API: la petición está mal formada | — |
@@ -379,6 +392,47 @@ El editor y la vista previa son reutilizables y viven en
   siendo cierta.
 - Un aviso de una fila compartida por varios días se muestra una vez por día
   afectado, con el nombre del día delante (`MensajesDeClase` con `prefijo`).
+
+### Disponibilidad del profesor
+
+Qué sedes, días y horarios puede cubrir un profesor (§7.2 del spec). Es
+**opcional**: sin filas no restringe nada, y ese vacío es el caso normal, no un
+error.
+
+- **Una fila por profesor, sede, día y tramo** en `disponibilidad`. Lo que se
+  captura es más corto: `FranjaEntrada` (sede, días, inicio, fin), que
+  `aFilas` expande a una fila por día y `franjasDe` vuelve a agrupar al leer.
+  Guardar reemplaza toda la disponibilidad del profesor en una transacción
+  (`store.GuardarDisponibilidad`).
+- **La lógica es pura** y está en `internal/scheduling/disponibilidad.go`.
+  `NuevaDisponibilidad` agrupa por sede y por día y **funde los tramos que se
+  tocan o se pisan**: una clase puede abarcar dos franjas pegadas. `Cubre`
+  dice si un tramo cabe entero (llámalo con `Fin(bloque)`, descanso incluido).
+- **Al revisar un horario**, `FueraDeDisponibilidad` devuelve errores ya
+  dirigidos al campo que los pinta: `profesorId` cuando la sede del grupo no
+  está entre las del profesor, y `bloques.N.diaSemana` o `bloques.N.inicioMin`
+  cuando es la clase la que no cabe. Así el editor los muestra sin más.
+  `revisarHorario` solo la exige si el ciclo no ha terminado, pero siempre
+  devuelve `RevisionEnVivo.Disponibilidad` (lo que el profesor puede en la sede
+  del grupo) para sombrear la vista previa.
+- **Al capturar la disponibilidad**, el servicio revisa primero y escribe
+  después: con `GruposFueraDeDisponibilidad` sobre los grupos del profesor de
+  los ciclos que no han terminado, responde `conflicto` sin tocar nada. No
+  escribas para luego deshacer.
+- Lo de una sede no depende de lo de otra: una clase solo cuenta con la
+  disponibilidad de la sede de su grupo. No unas las sedes ni exijas
+  exclusividad.
+- En el frontend, `src/lib/disponibilidad.ts` es puro (filas, revisión local y
+  textos). La tarjeta de la ficha es `TarjetaDisponibilidad` y el diálogo de
+  captura, `DialogoDeDisponibilidad`, ambos en `features/profesores/`. En el
+  editor de grupos, el error en vivo de `profesorId` se mezcla con los errores
+  del guardado antes de pasárselos a `DatosDelGrupo`, que además marca en su
+  lista a quien tiene disponibilidad y no en esta sede (`sedesDisponibles` de
+  `ProfesoresService.Listar`).
+- `ProfesorEnLista.SedesDisponibles` trae identificadores de sede, no nombres.
+- Al cambiar el seed, su disponibilidad tiene que seguir cubriendo las clases
+  de los ciclos vigentes: `seed.Verificar` lo comprueba con las mismas
+  funciones y se niega a cargar.
 
 ### Calendario semanal
 
@@ -686,6 +740,10 @@ aulas, con filtros que se combinan y «Ver en calendario» para los grupos.
 Los cuatro hitos del plan están hechos. Queda lo del roadmap posterior (§13 del
 spec). El detalle y los criterios de aceptación de cada hito están en
 `docs/SPEC.md`.
+
+Después, en la rama `disponibilidad-profesor`, el hito H5: la disponibilidad
+opcional de cada profesor, capturada por sede en su ficha, que el editor de
+grupos respeta en vivo; ver «Disponibilidad del profesor».
 
 Después de H4 hubo una vuelta de revisión (rama `revision-general`), sin
 cambiar lo que hace la aplicación: errores y contexto según el contrato de

@@ -74,6 +74,9 @@ type RevisionEnVivo struct {
 	// Semana son las clases que el profesor ya tiene, en todas las sedes y en
 	// los ciclos que se solapan con el del grupo. Vacío si no tiene profesor.
 	Semana []scheduling.BloqueExistente `json:"semana"`
+	// Disponibilidad son las franjas que el profesor tiene en la sede del
+	// grupo, para sombrearlas en la vista previa. Vacía si no las tiene.
+	Disponibilidad []scheduling.FranjaSemanal `json:"disponibilidad"`
 	// MaximoHoras y MargenEntreSedesMin son los ajustes con que se revisó.
 	MaximoHoras         int `json:"maximoHoras"`
 	MargenEntreSedesMin int `json:"margenEntreSedesMin"`
@@ -210,14 +213,23 @@ func (s *GruposService) Revisar(ctx context.Context, exceptoGrupoID string, entr
 	}
 	ctx, cancel := contextoDeLlamada(ctx)
 	defer cancel()
+	// Un grupo no cambia de sede: si la entrada no la trae, es la del grupo que
+	// se edita.
+	if exceptoGrupoID != "" && entrada.SedeID == "" {
+		existente, err := st.ObtenerGrupo(ctx, exceptoGrupoID)
+		if err != nil {
+			return RevisionEnVivo{}, errorAPI(err)
+		}
+		entrada.SedeID = existente.Grupo.SedeID
+	}
 	revisado, err := s.revisarHorario(ctx, st, entrada, exceptoGrupoID)
 	return revisado, errorAPI(err)
 }
 
-// Crear guarda un grupo nuevo con su horario. El backend es la autoridad: si el
-// horario pisa una clase del profesor o se pasa de su máximo de horas, no se
-// guarda; si deja dos clases en sedes distintas demasiado seguidas, exige
-// confirmación.
+// Crear guarda un grupo nuevo con su horario. El backend es la autoridad: si
+// el horario pisa una clase del profesor, cae fuera de su disponibilidad o se
+// pasa de su máximo de horas, no se guarda; si deja dos clases en sedes
+// distintas demasiado seguidas, exige confirmación.
 func (s *GruposService) Crear(ctx context.Context, entrada GrupoEntrada) (domain.GrupoDetalle, error) {
 	st, err := s.conexion.tiendaOError()
 	if err != nil {
@@ -388,6 +400,19 @@ func (s *GruposService) revisarHorario(ctx context.Context, st *store.Store, ent
 		contexto.BloquesDelProfesor = scheduling.BloquesDeGrupos(propios, &ciclo)
 		contexto.Cargas = scheduling.CargasDeGrupos(propios)
 		revisado.Semana = contexto.BloquesDelProfesor
+
+		// Con disponibilidad capturada, el grupo tiene que caber en ella, sede y
+		// horario. Un ciclo terminado es historial: allí no se exige, pero sí se
+		// muestra lo que el profesor puede en la sede del grupo.
+		filas, err := st.DisponibilidadDeProfesor(ctx, *entrada.ProfesorID)
+		if err != nil {
+			return revisado, err
+		}
+		disponibilidad := scheduling.NuevaDisponibilidad(filas)
+		revisado.Disponibilidad = disponibilidad.EnSede(entrada.SedeID)
+		if scheduling.EstadoCiclo(ciclo, domain.Hoy()) != domain.CicloFinalizado {
+			contexto.Disponibilidad = disponibilidad
+		}
 	}
 
 	aulasIDs := aulasUsadas(bloques)

@@ -436,6 +436,145 @@ func TestAPILasDemasEntidades(t *testing.T) {
 	})
 }
 
+func TestAPIDisponibilidad(t *testing.T) {
+	h, demo := apiDePrueba(t)
+	profesorCon := func(apellidos string) domain.Profesor {
+		t.Helper()
+		for _, p := range demo.Profesores {
+			if p.Apellidos == apellidos {
+				return p
+			}
+		}
+		t.Fatalf("no está el profesor %s en los datos de demostración", apellidos)
+		return domain.Profesor{}
+	}
+	sede := func(nombre string) domain.Sede {
+		t.Helper()
+		for _, s := range demo.Sedes {
+			if s.Nombre == nombre {
+				return s
+			}
+		}
+		t.Fatalf("no está la sede %s en los datos de demostración", nombre)
+		return domain.Sede{}
+	}
+	ana, felipe := profesorCon("Torres Rangel"), profesorCon("Ríos Duarte")
+	centro, delValle, satelite := sede("Centro"), sede("Del Valle"), sede("Satélite")
+	rutaDe := func(p domain.Profesor) string { return "/api/v1/profesores/" + p.ID + "/disponibilidad" }
+	// El ciclo actual de la demostración: el que empezó hace ocho días.
+	var actual domain.Ciclo
+	for _, c := range demo.Ciclos {
+		if c.FechaInicio == domain.Hoy().AgregarDias(-8) {
+			actual = c
+		}
+	}
+	grupoDe := func(p domain.Profesor, sedeID string, dia, inicio int) map[string]any {
+		return map[string]any{"sedeId": sedeID, "cicloId": actual.ID, "materiaId": demo.Materias[0].ID, "profesorId": p.ID, "nombre": "Prueba de disponibilidad",
+			"bloques": []map[string]any{{"diaSemana": dia, "inicioMin": inicio, "duracionMin": 60, "modalidad": "distancia"}}}
+	}
+
+	// Ana tiene disponibilidad capturada: en Centro por la mañana y por la tarde, y
+	// en Del Valle a mediodía. Llega del tramo más temprano al más tarde.
+	rec := pedir(h, http.MethodGet, rutaDe(ana), nil)
+	got := respuestaDe[DisponibilidadEntrada](t, revisado(t, rec, http.StatusOK))
+	if len(got.Franjas) != 3 || got.Franjas[0].SedeID != centro.ID || !reflect.DeepEqual(got.Franjas[0].Dias, []int{1, 3}) ||
+		got.Franjas[0].InicioMin != 600 || got.Franjas[0].FinMin != 780 || got.Franjas[1].SedeID != delValle.ID {
+		t.Errorf("la disponibilidad de Ana llegó %+v", got.Franjas)
+	}
+
+	t.Run("sin disponibilidad capturada llega vacía, no nula", func(t *testing.T) {
+		rec := pedir(h, http.MethodGet, rutaDe(felipe), nil)
+		if cuerpo := revisado(t, rec, http.StatusOK).Body.String(); !strings.Contains(cuerpo, `"franjas":[]`) {
+			t.Errorf("la disponibilidad sin capturar llegó %s", cuerpo)
+		}
+	})
+
+	t.Run("lo que no existe y lo que no vale", func(t *testing.T) {
+		err := espera(t, pedir(h, http.MethodGet, "/api/v1/profesores/no-existe/disponibilidad", nil), http.StatusNotFound)
+		if err == nil || err.Tipo != tipoNoEncontrado {
+			t.Errorf("se esperaba noEncontrado, llegó %+v", err)
+		}
+		espera(t, pedir(h, http.MethodPost, rutaDe(ana), DisponibilidadEntrada{}), http.StatusMethodNotAllowed)
+		err = espera(t, pedir(h, http.MethodPut, rutaDe(felipe), map[string]any{"franjas": []any{
+			map[string]any{"sedeId": centro.ID, "dias": []int{8}, "inicioMin": 600, "finMin": 700},
+			map[string]any{"sedeId": centro.ID, "dias": []int{1}, "inicioMin": 700, "finMin": 600},
+		}}), http.StatusUnprocessableEntity)
+		if err == nil || err.Tipo != tipoValidacion || len(err.Errores) != 2 || err.Errores[0].Campo != "franjas.0.dias" || err.Errores[1].Campo != "franjas.1.finMin" {
+			t.Errorf("se esperaba un error de validación por franja, llegó %+v", err)
+		}
+		err = espera(t, pedir(h, http.MethodPut, rutaDe(felipe), DisponibilidadEntrada{
+			Franjas: []FranjaEntrada{{SedeID: "no-existe", Dias: []int{1}, InicioMin: 600, FinMin: 700}}}), http.StatusUnprocessableEntity)
+		if err == nil || err.Tipo != tipoReferenciaInvalida {
+			t.Errorf("se esperaba referenciaInvalida, llegó %+v", err)
+		}
+		err = espera(t, pedir(h, http.MethodPut, rutaDe(felipe), map[string]any{"franja": []any{}}), http.StatusBadRequest)
+		if err == nil || !strings.Contains(err.Mensaje, `"franja"`) {
+			t.Errorf("un campo que no existe se esperaba rechazado nombrándolo, llegó %+v", err)
+		}
+	})
+
+	t.Run("no se guarda si deja grupos fuera, y dice cuáles", func(t *testing.T) {
+		// Felipe da clase en Del Valle: solo poder en Centro deja sus dos grupos fuera.
+		err := espera(t, pedir(h, http.MethodPut, rutaDe(felipe), DisponibilidadEntrada{
+			Franjas: []FranjaEntrada{{SedeID: centro.ID, Dias: []int{1, 2, 3, 4, 5}, InicioMin: 540, FinMin: 600}}}), http.StatusConflict)
+		if err == nil || err.Tipo != tipoConflicto || len(err.Errores) != 2 || !strings.Contains(err.Mensaje, "2 grupos") ||
+			!strings.Contains(err.Errores[0].Mensaje+err.Errores[1].Mensaje, "Conversación – Intensivo") ||
+			!strings.Contains(err.Errores[0].Mensaje+err.Errores[1].Mensaje, "Inglés Intermedio – Semestral") {
+			t.Errorf("se esperaba un conflicto con los grupos que quedan fuera, llegó %+v", err)
+		}
+		rec := pedir(h, http.MethodGet, rutaDe(felipe), nil)
+		if got := respuestaDe[DisponibilidadEntrada](t, revisado(t, rec, http.StatusOK)); len(got.Franjas) != 0 {
+			t.Errorf("la disponibilidad que dejaba grupos fuera quedó guardada: %+v", got.Franjas)
+		}
+	})
+
+	t.Run("se guarda, y desde entonces los grupos la respetan", func(t *testing.T) {
+		quiere := DisponibilidadEntrada{Franjas: []FranjaEntrada{
+			{SedeID: delValle.ID, Dias: []int{1, 2, 3, 4, 5}, InicioMin: 480, FinMin: 600},
+			{SedeID: delValle.ID, Dias: []int{1, 3}, InicioMin: 1080, FinMin: 1200},
+		}}
+		rec := pedir(h, http.MethodPut, rutaDe(felipe), quiere)
+		if got := respuestaDe[DisponibilidadEntrada](t, revisado(t, rec, http.StatusOK)); !reflect.DeepEqual(got, quiere) {
+			t.Errorf("PUT devolvió %+v", got)
+		}
+		// Desde entonces, un grupo suyo en otra sede no se guarda.
+		err := espera(t, pedir(h, http.MethodPost, "/api/v1/grupos", grupoDe(felipe, satelite.ID, 6, 600)), http.StatusUnprocessableEntity)
+		if err == nil || err.Tipo != tipoValidacion || len(err.Errores) != 1 || err.Errores[0].Campo != "profesorId" {
+			t.Errorf("se esperaba validacion en profesorId, llegó %+v", err)
+		}
+	})
+
+	t.Run("la lista de profesores dice en qué sedes tiene disponibilidad", func(t *testing.T) {
+		rec := pedir(h, http.MethodGet, "/api/v1/profesores?q=torres", nil)
+		lista := respuestaDe[[]ProfesorEnLista](t, revisado(t, rec, http.StatusOK))
+		if len(lista) != 1 || !mismoConjunto(lista[0].SedesDisponibles, []string{centro.ID, delValle.ID}) {
+			t.Errorf("GET /profesores?q=torres devolvió %+v", lista)
+		}
+		rec = pedir(h, http.MethodGet, "/api/v1/profesores", nil)
+		if cuerpo := revisado(t, rec, http.StatusOK).Body.String(); !strings.Contains(cuerpo, `"sedesDisponibles":[]`) {
+			t.Errorf("hay un profesor sin disponibilidad y ningún sedesDisponibles llegó vacío: %s", cuerpo)
+		}
+	})
+
+	t.Run("la revisión en vivo trae lo que el profesor puede en la sede del grupo", func(t *testing.T) {
+		// Los jueves Ana puede en Centro de 16:00 a 19:00: a las 19:00 no, y se le dice cuándo.
+		rec := pedir(h, http.MethodPost, "/api/v1/grupos/revisar", grupoDe(ana, centro.ID, 4, 1140))
+		revisada := respuestaDe[RevisionEnVivo](t, revisado(t, rec, http.StatusOK))
+		if len(revisada.Disponibilidad) != 4 || revisada.Disponibilidad[3].DiaSemana != 4 || revisada.Disponibilidad[3].Fin != 1140 ||
+			!revisada.Revision.Bloquea() || revisada.Revision.Errores[0].Campo != "bloques.0.inicioMin" {
+			t.Errorf("la revisión trae disponibilidad %+v y errores %+v", revisada.Disponibilidad, revisada.Revision.Errores)
+		}
+		// Lo que se guardó de Felipe en Del Valle, día por día: dos franjas los lunes
+		// y miércoles, y una los demás días de la semana. Su clase del martes empieza
+		// a las 9:00: una a las 8:00 le queda pegada y cabe en lo que puede.
+		rec = pedir(h, http.MethodPost, "/api/v1/grupos/revisar", grupoDe(felipe, delValle.ID, 2, 480))
+		revisada = respuestaDe[RevisionEnVivo](t, revisado(t, rec, http.StatusOK))
+		if revisada.Revision.Bloquea() || len(revisada.Disponibilidad) != 7 || revisada.Disponibilidad[1].Inicio != 1080 {
+			t.Errorf("la revisión de Felipe trae disponibilidad %+v y errores %+v", revisada.Disponibilidad, revisada.Revision.Errores)
+		}
+	})
+}
+
 func TestAPIVistas(t *testing.T) {
 	h, demo := apiDePrueba(t)
 

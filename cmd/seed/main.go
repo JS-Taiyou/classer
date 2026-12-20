@@ -91,6 +91,15 @@ func ejecutar(dsn string, reemplazar bool, salida, errores io.Writer) int {
 	if avisos > 0 {
 		fmt.Fprintf(salida, "  Incluye %d casos de clases pegadas en sedes distintas, que provocan el aviso de traslado.\n", avisos)
 	}
+	// Cuántos profesores tienen disponibilidad capturada, que es lo que el
+	// editor de grupos respeta.
+	conDisponibilidad := map[string]bool{}
+	for _, d := range datos.Disponibilidad {
+		conDisponibilidad[d.ProfesorID] = true
+	}
+	if len(conDisponibilidad) > 0 {
+		fmt.Fprintf(salida, "  %d profesores tienen disponibilidad capturada, por sede; los demás pueden en cualquier sede y a cualquier hora.\n", len(conDisponibilidad))
+	}
 	fmt.Fprintln(salida, "Abre Classer para verlos. Para repetir la carga otro día, con las fechas recalculadas: go run ./cmd/seed -reemplazar")
 	return 0
 }

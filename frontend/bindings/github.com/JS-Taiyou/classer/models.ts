@@ -96,6 +96,16 @@ export interface ConfiguracionEntrada {
 }
 
 /**
+ * DisponibilidadEntrada es toda la disponibilidad de un profesor, tal como se
+ * captura y tal como se devuelve: una lista de franjas. Al guardarla reemplaza
+ * la anterior. Sin franjas, el profesor no tiene restricciones: puede en
+ * cualquier sede y a cualquier hora.
+ */
+export interface DisponibilidadEntrada {
+    "franjas": FranjaEntrada[] | null;
+}
+
+/**
  * EstadoConexion describe cómo está la base de datos desde el punto de vista
  * del usuario.
  */
@@ -209,6 +219,17 @@ export interface FiltroGrupos {
 }
 
 /**
+ * FranjaEntrada es lo que se captura de la disponibilidad de un profesor: los
+ * mismos días de la semana y el mismo tramo de horas, en una sede.
+ */
+export interface FranjaEntrada {
+    "sedeId": string;
+    "dias": number[] | null;
+    "inicioMin": number;
+    "finMin": number;
+}
+
+/**
  * GrupoEnLista es un grupo de la lista global.
  */
 export interface GrupoEnLista {
@@ -275,6 +296,12 @@ export interface ProfesorEnLista {
      */
     "deUltimoCiclo": boolean;
     "sedes": string[] | null;
+
+    /**
+     * SedesDisponibles son las sedes en las que tiene disponibilidad capturada,
+     * por identificador. Vacía si no la tiene: entonces puede en cualquiera.
+     */
+    "sedesDisponibles": string[] | null;
 }
 
 /**
@@ -302,6 +329,12 @@ export interface RevisionEnVivo {
      * los ciclos que se solapan con el del grupo. Vacío si no tiene profesor.
      */
     "semana": scheduling$0.BloqueExistente[] | null;
+
+    /**
+     * Disponibilidad son las franjas que el profesor tiene en la sede del
+     * grupo, para sombrearlas en la vista previa. Vacía si no las tiene.
+     */
+    "disponibilidad": scheduling$0.FranjaSemanal[] | null;
 
     /**
      * MaximoHoras y MargenEntreSedesMin son los ajustes con que se revisó.

@@ -71,9 +71,29 @@ export function Ficha(id: string): $CancellablePromise<$models.FichaDeProfesor> 
 }
 
 /**
+ * GuardarDisponibilidad reemplaza toda la disponibilidad de un profesor.
+ * 
+ * El backend es la autoridad: si con la disponibilidad nueva algún grupo del
+ * profesor de un ciclo que no ha terminado quedara con una clase fuera, no se
+ * guarda nada y dice cuáles lo impiden. Lo de los ciclos terminados es historial
+ * y no cuenta.
+ */
+export function GuardarDisponibilidad(id: string, entrada: $models.DisponibilidadEntrada): $CancellablePromise<$models.DisponibilidadEntrada> {
+    return $Call.ByID(58268140, id, entrada);
+}
+
+/**
  * Listar devuelve los profesores que coinciden con el texto de búsqueda, cada
  * uno con sus horas por semana y sus sedes.
  */
 export function Listar(texto: string): $CancellablePromise<$models.ProfesorEnLista[] | null> {
     return $Call.ByID(287990788, texto);
+}
+
+/**
+ * ObtenerDisponibilidad devuelve en qué sedes, días y horarios puede dar clase
+ * un profesor. Vacía si no lo tiene capturado: entonces no tiene restricciones.
+ */
+export function ObtenerDisponibilidad(id: string): $CancellablePromise<$models.DisponibilidadEntrada> {
+    return $Call.ByID(146042001, id);
 }

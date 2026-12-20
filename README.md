@@ -36,17 +36,22 @@ grupos pertenecen a ciclos, y los ciclos pasados se conservan.
   semanal: periodicidad, duración, descanso y aula (o clase a distancia), día
   por día. El nombre se sugiere a partir de la materia.
 - **Revisión en vivo.** Al capturar, Classer marca en rojo lo que impide
-  guardar —un choque con otra clase del profesor, pasarse del máximo de
-  horas— y en ámbar lo que solo avisa: un aula ocupada o dos clases en sedes
-  distintas muy seguidas. El aviso aparece junto a la clase que lo provoca.
+  guardar —un choque con otra clase del profesor, una clase fuera de su
+  disponibilidad, pasarse del máximo de horas— y en ámbar lo que solo avisa: un
+  aula ocupada o dos clases en sedes distintas muy seguidas. El aviso aparece
+  junto a la clase que lo provoca.
+- **Disponibilidad del profesor.** Opcional: en qué sedes, días y horarios
+  puede dar clase, capturada por sede en su ficha. Puede repetir una misma hora
+  en varias sedes, pero solo valen los cruces que su disponibilidad admite a la
+  vez en día y en sede. Sin ella, puede en cualquier sede y a cualquier hora.
 - **Colisiones sin resolver.** Cambiar las fechas de un ciclo se bloquea si
   deja clases pisándose. Si sabes que lo arreglarás después, lo aceptas y
   Classer te lo recuerda hasta que lo hagas.
 - **Calendario semanal.** Lunes a domingo, coloreado por materia, profesor o
   sede, con filtros por ciclo, sede, materia y profesor. Las clases que se
   pisan se pintan en rojo, cada una al lado de la que compite.
-- **Ficha del profesor.** Sus horas por semana, sus sedes, sus grupos por ciclo
-  y su calendario.
+- **Ficha del profesor.** Sus horas por semana, sus sedes, su disponibilidad,
+  sus grupos por ciclo y su calendario.
 - **Búsqueda avanzada.** Combina sede, materia, profesor, ciclo, día, aula,
   modalidad, hora de inicio y horas por semana, y lleva los resultados al
   calendario.
@@ -102,7 +107,8 @@ solo hay geometría y texto, en funciones puras.
 
 - **Núcleo de horarios puro.** `internal/scheduling` no toca la base ni la
   interfaz: solapes con descanso, conflictos entre ciclos que se solapan,
-  máximo de horas y colisiones guardadas, cubiertos con tests de tabla.
+  máximo de horas, colisiones guardadas y disponibilidad por sede, cubiertos
+  con tests de tabla.
 - **Dos revisiones, y la que manda es la del servidor.** La revisión en vivo
   espera 250 ms entre cambios y descarta lo que llega tarde; al guardar, el
   backend **repite la revisión dentro de la transacción**, así que la interfaz

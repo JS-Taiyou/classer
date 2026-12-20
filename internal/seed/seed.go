@@ -55,7 +55,9 @@ func periodo(inicio, fin domain.Date) string {
 // mixto (aula y distancia), clases con descanso, duraciones distintas por día,
 // dos reuniones en un mismo día, un profesor justo en su máximo de horas, clases
 // pegadas en sedes distintas (que provocan el aviso de traslado) y un grupo sin
-// profesor. Todos los datos son ficticios.
+// profesor. Varios profesores tienen disponibilidad capturada: uno que solo
+// puede en una sede, uno que puede a la misma hora en dos, y una que el mismo
+// día puede en una sede y no en otra. Todos los datos son ficticios.
 func Datos(hoy domain.Date) store.Datos {
 	d := &store.Datos{}
 	nuevo := func() domain.Modelo { return domain.Modelo{ID: domain.NuevoID()} }
@@ -224,6 +226,36 @@ func Datos(hoy domain.Date) store.Datos {
 		reunion{dias: []int{4}, inicio: "10:00", claseMin: 150, aula: &vAulaB})
 	grupo(satelites, proximo, conversacion, daniel, "Conversación – Sábado en línea",
 		reunion{dias: []int{6}, inicio: "10:00", claseMin: 180, modalidad: enLinea})
+
+	// --- Disponibilidad ----------------------------------------------------
+	// Solo la de algunos profesores: los demás no la tienen capturada y pueden
+	// en cualquier sede y a cualquier hora. Con lo de arriba queda claro que
+	// cada sede tiene lo suyo.
+	disponibilidad := func(p *domain.Profesor, sede domain.Sede, dias []int, inicio, fin string) {
+		for _, dia := range dias {
+			d.Disponibilidad = append(d.Disponibilidad, domain.Disponibilidad{
+				Modelo: nuevo(), ProfesorID: p.ID, SedeID: sede.ID, DiaSemana: dia,
+				InicioMin: hora(inicio), FinMin: hora(fin),
+			})
+		}
+	}
+	// Ana puede en Centro por la mañana y por la tarde, y en Del Valle solo el
+	// lunes y el miércoles de 12:00 a 13:00. Los martes y jueves también puede dar
+	// clase, pero no en Del Valle: es lo que no se cruza.
+	disponibilidad(ana, centro, []int{1, 3}, "10:00", "13:00")
+	disponibilidad(ana, centro, []int{2, 4}, "16:00", "19:00")
+	disponibilidad(ana, delValle, []int{1, 3}, "12:00", "13:00")
+	// Carolina puede a la misma hora en dos sedes, aunque solo da clase en una.
+	disponibilidad(carolina, centro, deLunesAViernes, "07:00", "10:00")
+	disponibilidad(carolina, delValle, deLunesAJueves, "08:00", "10:00")
+	disponibilidad(carolina, delValle, []int{2}, "10:00", "11:30")
+	disponibilidad(carolina, delValle, []int{4}, "10:00", "12:30")
+	// Daniel solo puede en Satélite: por la noche entre semana y los sábados.
+	disponibilidad(daniel, satelites, []int{2, 4}, "19:00", "21:00")
+	disponibilidad(daniel, satelites, []int{6}, "10:00", "13:00")
+	// Erica, en Centro por la tarde y los sábados por la mañana.
+	disponibilidad(erica, centro, deLunesAViernes, "14:00", "20:00")
+	disponibilidad(erica, centro, []int{6}, "08:00", "13:00")
 
 	return *d
 }

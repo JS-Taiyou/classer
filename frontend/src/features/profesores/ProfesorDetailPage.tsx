@@ -26,9 +26,11 @@ import { toast } from "@/components/ui/toast"
 import { TarjetaCalendario } from "@/features/calendario/TarjetaCalendario"
 import { DialogoDeExportacion } from "@/features/profesores/DialogoDeExportacion"
 import { ProfesorFormDialog } from "@/features/profesores/ProfesorFormDialog"
+import { TarjetaDisponibilidad } from "@/features/profesores/TarjetaDisponibilidad"
 
 // ProfesorDetailPage es la ficha de un profesor: sus datos, sus horas por
-// semana con el desglose por materia, sus sedes, sus grupos y su calendario.
+// semana con el desglose por materia, sus sedes, su disponibilidad, sus grupos
+// y su calendario.
 export function ProfesorDetailPage() {
   const { id = "" } = useParams()
   const navigate = useNavigate()
@@ -185,6 +187,8 @@ export function ProfesorDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          <TarjetaDisponibilidad profesorId={profesor.id} profesorNombre={`${profesor.nombres} ${profesor.apellidos}`} />
         </div>
 
         <Card>

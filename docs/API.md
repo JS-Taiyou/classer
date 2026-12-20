@@ -121,13 +121,15 @@ responden al crear, al leer o actualizar y al borrar.
 
 | Método y ruta | Qué hace |
 |---|---|
-| `GET /profesores` | Lista, con las horas de clase por semana y las sedes de cada uno. `q` busca por nombre, RFC o correo. |
+| `GET /profesores` | Lista, con las horas de clase por semana, las sedes de cada uno y en qué sedes tiene disponibilidad capturada. `q` busca por nombre, RFC o correo. |
 | `POST /profesores` | Crea. 201. |
 | `GET /profesores/{id}` | La ficha: sus datos, su carga semanal, sus grupos y sus clases en colisión. |
 | `PUT /profesores/{id}` | Actualiza. |
 | `DELETE /profesores/{id}` | Borra. No se puede si tiene grupos. |
 | `GET /profesores/{id}/dependencias` | Qué lo usa, con el número de filas. |
 | `GET /profesores/{id}/ciclos` | Los ciclos en los que tiene grupos y cuántos en cada uno. |
+| `GET /profesores/{id}/disponibilidad` | En qué sedes, días y horarios puede dar clase, en franjas. Vacía si no lo tiene capturado: entonces puede en cualquier sede y a cualquier hora. |
+| `PUT /profesores/{id}/disponibilidad` | Reemplaza toda su disponibilidad. Si con la nueva algún grupo suyo de un ciclo sin terminar quedara con una clase fuera, responde `409` con tipo `conflicto` y no guarda nada. Véase [la disponibilidad](#la-disponibilidad-de-un-profesor). |
 | `GET /profesores/{id}/excel` | Su horario en un libro de Excel. Requiere `ciclos`, los identificadores separados por comas (los de la operación anterior). |
 
 ### Materias
@@ -159,9 +161,9 @@ responden al crear, al leer o actualizar y al borrar.
 | Método y ruta | Qué hace |
 |---|---|
 | `GET /grupos` | Lista. Filtros: `q`, `sedeId`, `materiaId`, `profesorId`, `cicloId`, `dia` (1 es lunes) y `vigentes=true` (solo los de ciclos sin terminar). |
-| `POST /grupos` | Crea un grupo con su horario. 201. Véase [abrir un grupo](#abrir-un-grupo-con-su-horario). |
+| `POST /grupos` | Crea un grupo con su horario. 201. Véase [abrir un grupo](#abrir-un-grupo-con-su-horario). Si el profesor tiene disponibilidad capturada y la sede o alguna clase no cabe en ella, responde `422` con el error en `profesorId` o en el bloque. |
 | `GET /grupos/colisiones` | Las clases del mismo profesor que se pisan entre ciclos y siguen sin resolverse. |
-| `POST /grupos/revisar` | Revisa un horario sin guardarlo: qué impide guardarlo y qué solo avisa. |
+| `POST /grupos/revisar` | Revisa un horario sin guardarlo: qué impide guardarlo y qué solo avisa. `disponibilidad` trae lo que el profesor puede en la sede del grupo. |
 | `GET /grupos/sugerir-nombre` | El nombre que Classer propone: la materia y el número que le toca. Requiere `sedeId`, `materiaId` y `cicloId`. |
 | `GET /grupos/{id}` | Un grupo con su horario, su sede, su ciclo, su materia, su profesor y sus aulas. |
 | `PUT /grupos/{id}` | Reemplaza los datos y el horario. Responde `409` igual que al crear. El grupo no cambia de sede: la que se envíe se ignora. |
@@ -205,7 +207,7 @@ distinguirlo de un resultado:
 | 405 | `peticion` | El método no sirve para esa ruta; la cabecera `Allow` dice cuáles sí | |
 | 409 | `duplicado` | Un valor único repetido: el nombre de una sede, el RFC de un profesor… | |
 | 409 | `enUso` | Se borra algo referenciado | `uso`, con el número de filas de cada tabla que lo usan |
-| 409 | `conflicto` | El horario pisa una clase que el profesor ya tiene, dos clases del propio grupo se pisan, o deja al profesor por encima de su máximo de horas | `revision` |
+| 409 | `conflicto` | El horario pisa una clase que el profesor ya tiene, dos clases del propio grupo se pisan, o deja al profesor por encima de su máximo de horas. También cuando una disponibilidad nueva dejaría a un grupo de un ciclo sin terminar fuera de ella | `revision`; con la disponibilidad, en su lugar un error por grupo en `errores` |
 | 409 | `confirmacion` | Hay clases en sedes distintas demasiado seguidas y falta confirmar | `revision`, con los `traslados` |
 | 409 | `colisiones` | Las fechas nuevas de un ciclo dejan clases del mismo profesor pisándose | `colisiones` |
 | 415 | `peticion` | El cuerpo no va como JSON | |
@@ -221,7 +223,8 @@ existe); si la ruta no es de la API, es `peticion` (el mensaje remite al
 
 Los tres errores que piden una decisión se resuelven repitiendo la petición:
 
-- `conflicto`: corrige el horario. No hay forma de forzarlo.
+- `conflicto`: corrige el horario, o la disponibilidad si es lo que se estaba
+  guardando. No hay forma de forzarlo.
 - `confirmacion`: repite con `"confirmarTraslado": true`.
 - `colisiones`: repite con `"aceptarColisiones": true`. Quedará como
   colisión sin resolver y aparecerá en `GET /grupos/colisiones`.
@@ -292,7 +295,7 @@ curl -X POST http://localhost:8080/api/v1/ciclos -H "Content-Type: application/j
    ```
 
    ```json
-   {"revision": {"errores": [], "conflictos": [], "avisosAula": [], "excesoDeHoras": null, "traslados": [], "horas": {"claseMin": 150, "descansoMin": 15}}, "semana": [], "maximoHoras": 30, "margenEntreSedesMin": 30}
+   {"revision": {"errores": [], "conflictos": [], "avisosAula": [], "excesoDeHoras": null, "traslados": [], "horas": {"claseMin": 150, "descansoMin": 15}}, "semana": [], "disponibilidad": [], "maximoHoras": 30, "margenEntreSedesMin": 30}
    ```
 
    Lo que impide guardar: `errores`, `conflictos` y `excesoDeHoras`. Lo que
@@ -315,6 +318,53 @@ curl -X POST http://localhost:8080/api/v1/ciclos -H "Content-Type: application/j
 Un bloque con descanso va así: clase desde `inicioMin` durante
 `descansoEnMin`, luego el descanso de `descansoMin`, luego clase hasta
 `inicioMin + duracionMin + descansoMin`.
+
+### La disponibilidad de un profesor
+
+Cada profesor puede declarar en qué sedes, días y horarios puede dar clase.
+Es opcional: sin ella, puede en cualquier sede y a cualquier hora.
+
+```sh
+curl http://localhost:8080/api/v1/profesores/$PROFESOR/disponibilidad
+```
+
+```json
+{"franjas":[{"sedeId":"01a28cd4-95f0-7eb5-8942-003fc31f837c","dias":[1,3],"inicioMin":600,"finMin":780},{"sedeId":"01a28cd5-2a1b-7c3d-9e4f-5a6b7c8d9e0f","dias":[1,3],"inicioMin":720,"finMin":780}]}
+```
+
+Cada franja es una sede, unos días y un tramo de horas. Puede repetirse la
+misma hora en varias sedes: es válido, y el grupo decide en cuál. Varias
+franjas del mismo día en la misma sede se suman. Un grupo tiene que caber en
+la disponibilidad de **la sede de su grupo** —que pueda el martes, y que pueda
+en Del Valle, no quiere decir que pueda el martes en Del Valle—.
+
+```sh
+curl -X PUT http://localhost:8080/api/v1/profesores/$PROFESOR/disponibilidad -H "Content-Type: application/json" -d '{
+  "franjas": [
+    {"sedeId": "'"$SEDE"'", "dias": [1, 2, 3, 4, 5], "inicioMin": 420, "finMin": 600},
+    {"sedeId": "'"$OTRA_SEDE"'", "dias": [1, 3], "inicioMin": 600, "finMin": 720}
+  ]}'
+```
+
+El `PUT` reemplaza toda la disponibilidad del profesor y devuelve la
+guardada, del tramo más temprano al más tarde. Con `"franjas": []` el profesor
+queda sin restricciones.
+
+Si con la nueva algún grupo suyo de un ciclo que no ha terminado quedara con
+una clase fuera, responde `409` con tipo `conflicto` y no guarda nada:
+
+```json
+{"error":{"tipo":"conflicto","mensaje":"No se guardó: 1 grupo quedaría fuera de la disponibilidad del profesor. Corrige su horario o amplia la disponibilidad.","errores":[{"campo":"franjas","mensaje":"«Inglés Intermedio – Semestral» en Del Valle: lunes de 18:00 a 20:00 y miércoles de 18:00 a 20:00."}]}}
+```
+
+Cada elemento de `errores` nombra un grupo, con su sede y las clases que
+quedan fuera. Los grupos de ciclos terminados no cuentan.
+
+Con disponibilidad capturada, `POST /grupos` y `POST /grupos/revisar` la
+respetan: la sede del grupo tiene que ser de las suyas (si no, `422` con el
+error en `profesorId`) y cada clase tiene que caber entera, descanso incluido
+(si no, el error va en `bloques.N.diaSemana` o en `bloques.N.inicioMin`, y dice
+cuándo sí puede ese día). En un ciclo terminado no se exige.
 
 ### Editar y borrar
 
@@ -413,6 +463,25 @@ Lo que se envía. Lo que se devuelve es lo mismo más `id`, `createdAt` y
 | `email` | texto | Obligatorio, válido y único. Hasta 254. Se guarda en minúsculas. |
 | `telefonos` | lista de texto | Cada uno, hasta 40 caracteres. |
 
+### Disponibilidad
+
+La de un profesor. Reemplaza toda la anterior.
+
+| Campo | Tipo | Reglas |
+|---|---|---|
+| `franjas` | lista de franjas | Al menos una para restringir; vacía, el profesor puede en cualquier sede y a cualquier hora. |
+
+### Franja
+
+| Campo | Tipo | Reglas |
+|---|---|---|
+| `sedeId` | id | Obligatorio. |
+| `dias` | lista de enteros | Al menos un día, de 1 (lunes) a 7 (domingo), sin repetir. |
+| `inicioMin` | entero | Minutos desde medianoche. |
+| `finMin` | entero | Mayor que `inicioMin`, y como máximo 1440. |
+
+Las franjas pueden pisarse. Lo que se repite se guarda una vez.
+
 ### Materia
 
 | Campo | Tipo | Reglas |
@@ -439,7 +508,7 @@ Lo que se envía. Lo que se devuelve es lo mismo más `id`, `createdAt` y
 | `sedeId` | id | Obligatorio. Al editar se ignora: el grupo no cambia de sede. |
 | `cicloId` | id | Obligatorio. |
 | `materiaId` | id | Obligatorio. |
-| `profesorId` | id | Opcional: un grupo puede quedar sin profesor. |
+| `profesorId` | id | Opcional: un grupo puede quedar sin profesor. Si tiene disponibilidad capturada, la sede y cada clase tienen que caber en ella. |
 | `nombre` | texto | Obligatorio, único dentro del ciclo y la sede. Hasta 160. |
 | `notas` | texto | |
 | `bloques` | lista de bloques | Al menos uno. |
@@ -474,7 +543,7 @@ Las listas y las vistas traen más que la entidad:
 
 | Operación | Además de la entidad |
 |---|---|
-| `GET /profesores` | `horasMin` (minutos de clase por semana), `deUltimoCiclo` (si no hay ciclo activo con grupos suyos y son las del último terminado) y `sedes`, dentro de un objeto `profesor`. |
+| `GET /profesores` | `horasMin` (minutos de clase por semana), `deUltimoCiclo` (si no hay ciclo activo con grupos suyos y son las del último terminado), `sedes` y `sedesDisponibles` (las sedes donde tiene disponibilidad capturada, por identificador; vacía si no la tiene), todo dentro de un objeto `profesor`. |
 | `GET /materias` | `grupos`, el número de grupos. |
 | `GET /ciclos` | `estado` y `porDefecto`. |
 | `GET /grupos` | Un `resumen` —`nombre`, `materia`, `profesor`, `sede`, `ciclo`, `horario` (una línea, como «Lun y Mié 10:00–12:00 · Sáb 9:00–12:20»), `minutos` por semana, `estado`— y `aulas`, sus nombres. |
@@ -493,12 +562,16 @@ La devuelven `POST /grupos/revisar` y, dentro del error, los tipos
 
 | Campo | Qué es |
 |---|---|
-| `errores` | Reglas que no pasa un bloque, con el campo y el mensaje. |
+| `errores` | Reglas que no pasa un bloque, con el campo y el mensaje. También una clase fuera de la disponibilidad del profesor, o el profesor que no puede en la sede del grupo (`profesorId`). |
 | `conflictos` | Choques con clases que el profesor ya tiene, o entre dos bloques de este grupo. Impiden guardar. |
 | `avisosAula` | Choques con clases que ya usan el aula. Solo advierten. |
 | `excesoDeHoras` | `totalMin` y `maximoMin`, si el profesor quedaría por encima de su máximo. Impide guardar. |
 | `traslados` | Clases en otra sede demasiado seguidas: `holguraMin` y la clase con la que choca. Piden confirmar. |
 | `horas` | `claseMin` y `descansoMin` del horario propuesto. |
+
+`POST /grupos/revisar` trae además `disponibilidad`: las franjas del profesor
+en la sede del grupo (`diaSemana`, `inicio`, `fin`), día por día. Vacía si no
+tiene capturada o si no puede en esa sede.
 
 Cada choque apunta al bloque con `indiceBloque` —su posición en la lista
 enviada— y trae la clase existente en `con`: su `bloque`, `grupoId`,

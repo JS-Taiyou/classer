@@ -16,6 +16,7 @@ export type {
     Conflicto,
     CriteriosDeBusqueda,
     ExcesoHoras,
+    FranjaSemanal,
     GrupoEncontrado,
     HorasDeProfesor,
     HorasPorMateria,

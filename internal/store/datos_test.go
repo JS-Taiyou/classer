@@ -70,14 +70,21 @@ func datosDePrueba() Datos {
 	}
 	enLinea := domain.BloqueHorario{Modelo: nuevo(), GrupoID: g2.ID, DiaSemana: 2,
 		InicioMin: 600, DuracionMin: 90, Modalidad: domain.ModalidadDistancia}
+	// Ana solo puede dar clase en Centro los lunes y miércoles de 10:00 a 12:00,
+	// que es justo cuando tiene su grupo. Felipe no tiene disponibilidad capturada.
+	disponibilidad := []domain.Disponibilidad{
+		{Modelo: nuevo(), ProfesorID: ana.ID, SedeID: centro.ID, DiaSemana: 1, InicioMin: 600, FinMin: 720},
+		{Modelo: nuevo(), ProfesorID: ana.ID, SedeID: centro.ID, DiaSemana: 3, InicioMin: 600, FinMin: 720},
+	}
 	return Datos{
-		Sedes:      []domain.Sede{centro, valle},
-		Aulas:      []domain.Aula{aula1},
-		Profesores: []domain.Profesor{ana, felipe},
-		Materias:   []domain.Materia{ingles},
-		Ciclos:     []domain.Ciclo{enero, febrero},
-		Grupos:     []domain.Grupo{g1, g2},
-		Bloques:    []domain.BloqueHorario{enAula(g1.ID, 1), enAula(g1.ID, 3), enLinea},
+		Sedes:          []domain.Sede{centro, valle},
+		Aulas:          []domain.Aula{aula1},
+		Profesores:     []domain.Profesor{ana, felipe},
+		Disponibilidad: disponibilidad,
+		Materias:       []domain.Materia{ingles},
+		Ciclos:         []domain.Ciclo{enero, febrero},
+		Grupos:         []domain.Grupo{g1, g2},
+		Bloques:        []domain.BloqueHorario{enAula(g1.ID, 1), enAula(g1.ID, 3), enLinea},
 	}
 }
 
@@ -236,7 +243,7 @@ func TestVaciar(t *testing.T) {
 		t.Fatalf("CargarDatos() error = %v", err)
 	}
 	esperado := map[string]int64{
-		"sedes": 2, "aulas": 1, "profesores": 2, "materias": 1, "ciclos": 2, "grupos": 2, "bloques_horario": 3,
+		"sedes": 2, "aulas": 1, "profesores": 2, "disponibilidad": 2, "materias": 1, "ciclos": 2, "grupos": 2, "bloques_horario": 3,
 	}
 	conteo, err = st.Conteo(ctx)
 	if err != nil {

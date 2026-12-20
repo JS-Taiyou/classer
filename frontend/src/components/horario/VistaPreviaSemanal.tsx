@@ -1,4 +1,4 @@
-import type { BloqueExistente, Conflicto } from "@/lib/api"
+import type { BloqueExistente, Conflicto, FranjaSemanal } from "@/lib/api"
 import { repartir, rangoDeHoras, type TramoOcupado } from "@/lib/calendario"
 import { DIAS, clasesDe, finDe, finDeBloque, formatearHorario, nombreDia, nombreDiaCorto, type EstadoHorario } from "@/lib/horario"
 import { formatearHora } from "@/lib/texto"
@@ -23,6 +23,9 @@ interface VistaPreviaSemanalProps {
   // cuentan. Vacío si el grupo no tiene profesor.
   semana: BloqueExistente[]
   conflictos: Conflicto[]
+  // disponibilidad es lo que el profesor puede en la sede del grupo, día por
+  // día. Vacío si no la tiene capturada: entonces puede a cualquier hora.
+  disponibilidad: FranjaSemanal[]
   // color es el de la materia del grupo.
   color: string
   // nombreDelGrupo es el que aparece en las clases candidatas.
@@ -32,11 +35,12 @@ interface VistaPreviaSemanalProps {
   sinOtrasClases: boolean
 }
 
-// VistaPreviaSemanal dibuja la semana: las clases que el profesor ya tiene y,
-// encima, las del grupo que se está capturando. Las que chocan se pintan en
-// rojo. Es una vista fija, más simple que el calendario de §11 del spec; en
-// cambio, comparte con él cómo se acomodan las clases que se pisan.
-export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreDelGrupo, sinOtrasClases }: VistaPreviaSemanalProps) {
+// VistaPreviaSemanal dibuja la semana: lo que el profesor puede en esta sede,
+// sombreado; encima, las clases que ya tiene y, sobre estas, las del grupo que
+// se está capturando. Las que chocan se pintan en rojo. Es una vista fija, más
+// simple que el calendario de §11 del spec; en cambio, comparte con él cómo se
+// acomodan las clases que se pisan.
+export function VistaPreviaSemanal({ horario, semana, conflictos, disponibilidad, color, nombreDelGrupo, sinOtrasClases }: VistaPreviaSemanalProps) {
   const candidatas: Caja[] = clasesDe(horario).map(({ dia, tramo, indice }) => {
     const choca = conflictos.some((conflicto) => conflicto.indiceBloque === indice)
     const descanso = tramo.descanso > 0 ? { inicio: tramo.inicio + tramo.descansoEn, fin: tramo.inicio + tramo.descansoEn + tramo.descanso } : undefined
@@ -65,8 +69,12 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
     return delDia.map((caja, i) => ({ caja, ...posiciones[i] }))
   })
 
-  // El rango de horas abarca todas las clases, con una hora de aire.
-  const { desde, hasta } = rangoDeHoras(todas)
+  // El rango de horas abarca las clases y lo que el profesor puede, con una
+  // hora de aire.
+  const { desde, hasta } = rangoDeHoras([
+    ...todas,
+    ...disponibilidad.map((franja) => ({ dia: franja.diaSemana, inicio: franja.inicio, fin: franja.fin })),
+  ])
   const alto = ((hasta - desde) / 60) * PX_POR_HORA
   const cada = hasta - desde > 16 * 60 ? 2 : 1
   const horas: number[] = []
@@ -80,6 +88,12 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
           <span className="size-2.5 rounded-sm border border-foreground/20" style={{ backgroundColor: color || "var(--primary)" }} />
           Este grupo
         </span>
+        {disponibilidad.length > 0 ? (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm border border-emerald-600/30 bg-emerald-500/15" />
+            Horas en que el profesor puede en esta sede
+          </span>
+        ) : null}
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-sm border border-foreground/25 bg-muted" />
           Clases que el profesor ya tiene
@@ -123,6 +137,20 @@ export function VistaPreviaSemanal({ horario, semana, conflictos, color, nombreD
 
             {porDia.map((cajas, i) => (
               <div key={DIAS[i]} className={cn("relative border-l", diasActivos.has(DIAS[i]) ? "bg-accent/20" : "")}>
+                {/* Lo que el profesor puede ese día va detrás de las clases. */}
+                {disponibilidad
+                  .filter((franja) => franja.diaSemana === DIAS[i])
+                  .map((franja, j) => (
+                    <div
+                      key={`disponible-${j}`}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bg-emerald-500/15"
+                      style={{
+                        top: ((franja.inicio - desde) / 60) * PX_POR_HORA,
+                        height: ((franja.fin - franja.inicio) / 60) * PX_POR_HORA,
+                      }}
+                    />
+                  ))}
                 {cajas.map(({ caja, izquierda, ancho }, j) => (
                   // Al pasar el puntero, un aviso da el horario y el grupo.
                   <Tooltip key={j} delay={150}>

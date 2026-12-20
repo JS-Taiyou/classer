@@ -8,6 +8,7 @@ import {
   ConfiguracionService,
   DuracionCiclo,
   ErrorApi,
+  EstadoCiclo,
   GruposService,
   MateriasService,
   ProfesoresService,
@@ -212,6 +213,11 @@ export function GrupoFormPage() {
 
   const revision = revisado?.revision ?? null
   const materia = materias.find((m) => m.materia.id === materiaId)?.materia
+  // El error de la sede del grupo —el profesor no puede dar clase en ella— no es
+  // de una clase: se muestra junto al profesor, en vivo, igual que al guardar.
+  const profesorFueraDeSede = revision?.errores?.find((e) => e.campo === "profesorId")?.mensaje
+  const erroresDelGrupo: Record<string, string> = profesorFueraDeSede ? { profesorId: profesorFueraDeSede, ...errores } : errores
+  const cicloTerminado = ciclos.find((c) => c.ciclo.id === cicloId)?.estado === EstadoCiclo.CicloFinalizado
   // problemas reúne, por clase del editor, lo que la revisión dijo de ella.
   const problemas: Record<string, ProblemasDeClase> = {}
   for (const { dia, posicion, indice } of clasesDe(horario)) {
@@ -228,9 +234,10 @@ export function GrupoFormPage() {
 
   // --- Si se puede guardar, y si no, por qué
   const faltanDatos = materiaId === "" || cicloId === "" || nombre.trim() === ""
-  // Bloquea lo que impide guardar: una clase inválida, un choque con otra
-  // clase del profesor o pasarse del máximo de horas. Los traslados y el aula
-  // ocupada solo avisan.
+  // Bloquea lo que impide guardar: una clase inválida o fuera de la
+  // disponibilidad del profesor, la sede donde no puede dar clase, un choque
+  // con otra clase suya o pasarse de su máximo de horas. Los traslados y el
+  // aula ocupada solo avisan.
   const bloquea = Boolean(
     revision && ((revision.errores?.length ?? 0) > 0 || (revision.conflictos?.length ?? 0) > 0 || revision.excesoDeHoras),
   )
@@ -241,11 +248,13 @@ export function GrupoFormPage() {
       ? `Falta ${[materiaId === "" ? "la materia" : null, cicloId === "" ? "el ciclo" : null, nombre.trim() === "" ? "el nombre" : null].filter(Boolean).join(", ")}.`
       : revision?.excesoDeHoras
         ? "Con este horario el profesor se pasa de su máximo de horas: quita clase o baja la duración."
-        : bloquea
-          ? "El horario tiene clases inválidas o que chocan con otras del profesor: corrige los días marcados."
-          : clasesDe(horario).length === 0
-            ? "Agrega al menos una clase al horario."
-            : ""
+        : profesorFueraDeSede
+          ? "Este profesor no puede dar clase en esta sede: elige otro o captura su disponibilidad."
+          : bloquea
+            ? "El horario tiene clases inválidas, fuera de la disponibilidad del profesor o que chocan con otras suyas: corrige las marcadas."
+            : clasesDe(horario).length === 0
+              ? "Agrega al menos una clase al horario."
+              : ""
 
   // La entrada es lo que se enviaría al backend tal como está el formulario.
   const entrada = (confirmarTraslado = false): GrupoEntrada => ({
@@ -275,6 +284,7 @@ export function GrupoFormPage() {
         setRevisado({
           revision: err.revision,
           semana: revisado?.semana ?? null,
+          disponibilidad: revisado?.disponibilidad ?? null,
           maximoHoras: revisado?.maximoHoras ?? 0,
           margenEntreSedesMin: revisado?.margenEntreSedesMin ?? 0,
         })
@@ -314,7 +324,7 @@ export function GrupoFormPage() {
         <div>
           <h1 className="text-xl font-semibold">{editando ? "Editar grupo" : "Abrir grupo"}</h1>
           <p className="text-sm text-muted-foreground">
-            El horario se repite cada semana del ciclo. Classer revisa en vivo los choques con las clases del profesor.
+            El horario se repite cada semana del ciclo. Classer revisa en vivo la disponibilidad del profesor y los choques con sus clases.
           </p>
         </div>
         <div className="flex flex-col items-end gap-1.5">
@@ -345,7 +355,10 @@ export function GrupoFormPage() {
             cicloElegido={cicloElegido}
             nombre={nombre}
             notas={notas}
-            errores={errores}
+            errores={erroresDelGrupo}
+            // sedeId y cicloTerminado dicen, para cada profesor, si conviene avisar de que no puede dar clase aquí.
+            sedeId={sedeDelGrupo}
+            cicloTerminado={cicloTerminado}
             alCambiar={cambiarDato}
             alAlternarCicloElegido={() => setCicloElegido((v) => !v)}
             alCrearCiclo={() => setNuevoCiclo(true)}
@@ -380,6 +393,7 @@ export function GrupoFormPage() {
                 horario={horario}
                 semana={revisado?.semana ?? []}
                 conflictos={revision?.conflictos ?? []}
+                disponibilidad={revisado?.disponibilidad ?? []}
                 color={materia?.color ?? ""}
                 nombreDelGrupo={nombre.trim()}
                 // Solo cuando ya llegó una revisión: antes, aún no se sabe.
@@ -392,6 +406,7 @@ export function GrupoFormPage() {
             revisado={revisado}
             maximoHoras={configuracion.maximoHorasProfesor}
             conProfesor={profesorId !== ""}
+            profesorId={profesorId}
             revisando={revisando}
             bloquea={bloquea}
             faltanDatos={faltanDatos}

@@ -242,6 +242,16 @@ export interface ExcesoHoras {
 }
 
 /**
+ * FranjaSemanal es una franja con su día, tal como viaja a la interfaz para
+ * sombrear en la vista previa lo que el profesor puede.
+ */
+export interface FranjaSemanal {
+    "diaSemana": number;
+    "inicio": number;
+    "fin": number;
+}
+
+/**
  * GrupoEncontrado es un grupo de los resultados: el resumen con el que se
  * lista, lo que hace falta para enlazarlo y las aulas que usa.
  */
@@ -359,7 +369,10 @@ export interface ResumenHoras {
  */
 export interface Revision {
     /**
-     * Errores son los de cada bloque aislado (reglas de §5 del spec).
+     * Errores son los de cada bloque aislado (reglas de §5 del spec) y los de
+     * las clases que quedan fuera de la disponibilidad del profesor en la sede
+     * del grupo. Si el profesor no puede en esa sede, el error es del campo
+     * profesorId.
      */
     "errores": domain$0.ErroresValidacion;
 

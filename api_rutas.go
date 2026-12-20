@@ -55,7 +55,7 @@ func (a *api) operaciones() []operacion {
 			func(r *http.Request) error { return a.aulas.Eliminar(r.Context(), r.PathValue("id")) }),
 
 		// Profesores
-		consulta("/profesores", "Lista los profesores con sus horas de clase por semana y sus sedes. `q` busca por nombre, RFC o correo.",
+		consulta("/profesores", "Lista los profesores con sus horas de clase por semana, sus sedes y, en `sedesDisponibles`, dónde tienen disponibilidad capturada. `q` busca por nombre, RFC o correo.",
 			func(r *http.Request) ([]ProfesorEnLista, error) {
 				return a.profesores.Listar(r.Context(), r.URL.Query().Get("q"))
 			}),
@@ -80,6 +80,14 @@ func (a *api) operaciones() []operacion {
 		consulta("/profesores/{id}/ciclos", "Los ciclos del profesor y cuántos grupos tiene en cada uno.",
 			func(r *http.Request) ([]CicloConClases, error) {
 				return a.profesores.CiclosDelProfesor(r.Context(), r.PathValue("id"))
+			}),
+		consulta("/profesores/{id}/disponibilidad", "En qué sedes, días y horarios puede dar clase el profesor, en franjas. Vacía si no la tiene capturada: entonces puede en cualquier sede y a cualquier hora.",
+			func(r *http.Request) (DisponibilidadEntrada, error) {
+				return a.profesores.ObtenerDisponibilidad(r.Context(), r.PathValue("id"))
+			}),
+		cambio("/profesores/{id}/disponibilidad", "Reemplaza toda su disponibilidad. Si con la nueva algún grupo suyo de un ciclo sin terminar quedara con una clase fuera, responde 409 con tipo `conflicto`, con los grupos en `errores`, y no guarda.",
+			func(r *http.Request, e DisponibilidadEntrada) (DisponibilidadEntrada, error) {
+				return a.profesores.GuardarDisponibilidad(r.Context(), r.PathValue("id"), e)
 			}),
 		a.excelDeProfesor(),
 
@@ -127,7 +135,7 @@ func (a *api) operaciones() []operacion {
 			}),
 		consulta("/ciclos/{id}", "Devuelve un ciclo.",
 			func(r *http.Request) (domain.Ciclo, error) { return a.ciclos.Obtener(r.Context(), r.PathValue("id")) }),
-		cambio("/ciclos/{id}", "Actualiza un ciclo. Si las fechas nuevas dejan clases del mismo profesor pisándose, responde 409 con tipo `colisiones`; repele la petición con `aceptarColisiones` para aceptarlo.",
+		cambio("/ciclos/{id}", "Actualiza un ciclo. Si las fechas nuevas dejan clases del mismo profesor pisándose, responde 409 con tipo `colisiones`; repite la petición con `aceptarColisiones` para aceptarlo.",
 			func(r *http.Request, e CicloEntrada) (domain.Ciclo, error) {
 				return a.ciclos.Actualizar(r.Context(), r.PathValue("id"), e)
 			}),
@@ -144,7 +152,7 @@ func (a *api) operaciones() []operacion {
 				}
 				return a.grupos.Listar(r.Context(), filtro)
 			}),
-		alta("/grupos", "Crea un grupo con su horario. Si el profesor queda con clases pegadas en sedes distintas, responde 409 con tipo `confirmacion` y la revisión; repele la petición con `confirmarTraslado` para aceptarlo.",
+		alta("/grupos", "Crea un grupo con su horario. Si el profesor tiene disponibilidad capturada, la sede y cada clase tienen que caber en ella; si no, 422 con el error en `profesorId` o en el bloque. Si queda con clases pegadas en sedes distintas, responde 409 con tipo `confirmacion` y la revisión; repite la petición con `confirmarTraslado` para aceptarlo.",
 			func(r *http.Request, e GrupoEntrada) (domain.GrupoDetalle, error) {
 				return a.grupos.Crear(r.Context(), e)
 			}),
@@ -236,7 +244,7 @@ type revisarEntrada struct {
 // sin guardarlo.
 func (a *api) revisarGrupo() operacion {
 	return conCuerpo[revisarEntrada, RevisionEnVivo](http.MethodPost, http.StatusOK, "/grupos/revisar",
-		"Revisa un horario sin guardarlo: qué impide guardarlo (choque con otra clase del profesor, pasarse del máximo de horas) y qué solo avisa (aula ocupada, clases pegadas en sedes distintas). Es lo que la interfaz consulta al capturar.",
+		"Revisa un horario sin guardarlo: qué impide guardarlo (choque con otra clase del profesor, clase fuera de su disponibilidad, pasarse del máximo de horas) y qué solo avisa (aula ocupada, clases pegadas en sedes distintas). Es lo que la interfaz consulta al capturar. `disponibilidad` trae las franjas del profesor en la sede del grupo.",
 		func(r *http.Request, e revisarEntrada) (RevisionEnVivo, error) {
 			return a.grupos.Revisar(r.Context(), e.ExceptoGrupoID, e.GrupoEntrada)
 		})
@@ -257,7 +265,7 @@ type vaciarResultado struct {
 // confirmación en el cuerpo.
 func (a *api) vaciar() operacion {
 	return conCuerpo[vaciarEntrada, vaciarResultado](http.MethodPost, http.StatusOK, "/datos/vaciar",
-		"Borra todos los datos de la base —sedes, aulas, profesores, materias, ciclos, grupos y horarios— y conserva el esquema y los ajustes globales. Exige {\"confirmacion\": \"borrar\"}.",
+		"Borra todos los datos de la base —sedes, aulas, profesores y su disponibilidad, materias, ciclos, grupos y horarios— y conserva el esquema y los ajustes globales. Exige {\"confirmacion\": \"borrar\"}.",
 		func(r *http.Request, e vaciarEntrada) (vaciarResultado, error) {
 			borrado, err := a.app.VaciarDatos(r.Context(), e.Confirmacion)
 			return vaciarResultado{Borrado: borrado}, err
